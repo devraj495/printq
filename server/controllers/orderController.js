@@ -3,6 +3,7 @@ const { PDFDocument } = require("pdf-lib");
 const Order = require("../models/Order");
 const Shop = require("../models/Shop");
 const { savePdf, deletePdf, getPdfLink } = require("../services/fileStorage");
+const { sendNewOrder, sendShopChanged } = require("../services/live");
 const { changeStatus, inQueue } = require("../services/orderStatus");
 
 async function createOrder(req, res) {
@@ -64,6 +65,8 @@ async function createOrder(req, res) {
       price: pages * copies * (colour ? shop.colourPrice : shop.bwPrice),
       token: `${shop.code}-${String(shop.lastToken).padStart(3, "0")}`,
     });
+    sendNewOrder(order);
+    sendShopChanged();
     res.status(201).json({
       id: order._id,
       token: order.token,

@@ -1,6 +1,8 @@
 require("dotenv").config();
+const http = require("http");
 const app = require("./app");
 const connectDB = require("./config/db");
+const { startLive } = require("./services/live");
 
 const PORT = process.env.PORT || 4000;
 
@@ -8,10 +10,13 @@ const PORT = process.env.PORT || 4000;
 async function startServer() {
   try {
     await connectDB();
-    app.listen(PORT, (err) => {
-      if (err) throw err;
-      console.log(`Server running on port ${PORT}`);
+    const server = http.createServer(app); // Express and Socket.io share one server
+    startLive(server);
+    server.once("error", (err) => {
+      console.error("Could not start server:", err.message); // for example, the port is busy
+      process.exit(1);
     });
+    server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   } catch (err) {
     console.error("Could not start server:", err.message);
     process.exit(1);

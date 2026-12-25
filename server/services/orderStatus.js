@@ -1,6 +1,7 @@
 const Order = require("../models/Order");
 const Shop = require("../models/Shop");
 const { deletePdf } = require("./fileStorage");
+const { sendStatus, sendShopChanged } = require("./live");
 
 // Each status can only be reached from the statuses listed beside it.
 const allowedFrom = {
@@ -36,7 +37,11 @@ async function changeStatus(orderId, owner, status, extra = {}) {
     // The status is already saved, so a failed delete must not break the request.
     await deletePdf(before.fileId).catch((err) => console.error("PDF not deleted:", before.fileId, err.message));
   }
-  return Order.findById(orderId);
+
+  const order = await Order.findById(orderId);
+  sendStatus(order);
+  sendShopChanged();
+  return order;
 }
 
 module.exports = { changeStatus, allowedFrom, inQueue };

@@ -1,4 +1,5 @@
 const Shop = require("../models/Shop");
+const { sendShopChanged } = require("../services/live");
 
 async function listShops(req, res) {
   const shops = await Shop.find().sort({ code: 1 });
@@ -36,6 +37,7 @@ async function updateMyShop(req, res) {
 
   const shop = await Shop.findByIdAndUpdate(req.user.shopId, { $set: changes }, { returnDocument: "after" });
   if (!shop) return res.status(404).json({ message: "Shop not found" });
+  sendShopChanged();
   res.json(shop);
 }
 
