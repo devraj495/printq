@@ -97,7 +97,7 @@ All addresses start with `/api`.
 1. **Git showed 578 files.** `.gitignore` was empty, so `node_modules` was included. Adding it fixed this.
 2. **The server said "running" when it had failed.** Port 4000 was busy and the error was ignored. The server now shows the error and stops.
 3. **An order accepted 1.5 copies.** The model did not check for whole numbers. It does now.
-4. **The PDF tab stayed empty after clicking Print.** The page sent the shopkeeper to a storage link. The backend now sends the PDF itself and tells the browser to show it.
+4. **The PDF tab stayed empty after clicking Print.** Testing each link showed that Cloudinary's download link took over 12 seconds, while its signed delivery link took 1 to 2. The backend now uses the signed link and sends the PDF itself.
 5. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
 
 ## Use of AI tools

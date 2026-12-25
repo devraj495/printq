@@ -14,16 +14,13 @@ function savePdf(buffer) {
 }
 
 function deletePdf(fileId) {
-  return cloudinary.uploader.destroy(fileId, fileType);
+  return cloudinary.uploader.destroy(fileId, { ...fileType, invalidate: true }); // also clear cached copies
 }
 
-// Reads the private PDF from Cloudinary. The link is used only here, so it never
-// reaches a browser.
+// Reads the private PDF from Cloudinary. The signed link is used only here, so it
+// never reaches a browser. (Cloudinary's "download" link took over 12 seconds.)
 async function readPdf(fileId) {
-  const link = cloudinary.utils.private_download_url(fileId, "", {
-    ...fileType,
-    expires_at: Math.floor(Date.now() / 1000) + 60,
-  });
+  const link = cloudinary.url(fileId, { ...fileType, sign_url: true, secure: true });
   const res = await fetch(link, { signal: AbortSignal.timeout(20 * 1000) }); // give up after 20 seconds
   if (!res.ok) throw new Error(`Cloudinary replied ${res.status} ${res.headers.get("x-cld-error") || ""}`);
   return Buffer.from(await res.arrayBuffer());
