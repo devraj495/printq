@@ -1,10 +1,19 @@
 const express = require("express");
-const { createOrder, myOrders } = require("../controllers/orderController");
+const orders = require("../controllers/orderController");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const uploadPdf = require("../middleware/upload");
 
 const router = express.Router();
-router.post("/", requireAuth, requireRole("student"), uploadPdf, createOrder);
-router.get("/my", requireAuth, requireRole("student"), myOrders);
+router.use(requireAuth); // every order route needs a login
+
+// student
+router.post("/", requireRole("student"), uploadPdf, orders.createOrder);
+router.get("/my", requireRole("student"), orders.myOrders);
+router.patch("/:id/cancel", requireRole("student"), orders.cancelOrder);
+
+// shopkeeper
+router.get("/queue", requireRole("shopkeeper"), orders.shopQueue);
+router.get("/:id/file", requireRole("shopkeeper"), orders.getFile);
+router.patch("/:id/status", requireRole("shopkeeper"), orders.updateStatus);
 
 module.exports = router;

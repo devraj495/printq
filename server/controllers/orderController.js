@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 const { PDFDocument } = require("pdf-lib");
 const Order = require("../models/Order");
 const Shop = require("../models/Shop");
-const { savePdf, deletePdf } = require("../services/fileStorage");
+const { savePdf, deletePdf, getPdfLink } = require("../services/fileStorage");
+const { changeStatus, inQueue } = require("../services/orderStatus");
 
 async function createOrder(req, res) {
   const { shopId, sides = "single" } = req.body || {};
@@ -31,7 +32,7 @@ async function createOrder(req, res) {
   // 3. one student can have only 3 active orders
   const active = await Order.countDocuments({
     studentId: req.user.id,
-    status: { $in: ["Pending", "Printing"] },
+    status: { $in: inQueue },
   });
   if (active >= 3) {
     return res.status(409).json({ message: "You already have 3 active orders" });
@@ -82,8 +83,67 @@ async function myOrders(req, res) {
   const orders = await Order.find({ studentId: req.user.id })
     .select("-fileId")
     .populate("shopId", "name block code")
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .lean();
+
+  // for waiting orders, count how many are in front
+  for (const order of orders.filter((o) => o.status === "Pending")) {
+    order.ahead = await Order.countDocuments({
+      shopId: order.shopId._id,
+      status: { $in: inQueue },
+      createdAt: { $lt: order.createdAt },
+    });
+  }
   res.json(orders);
 }
 
-module.exports = { createOrder, myOrders };
+async function cancelOrder(req, res) {
+  const order = await changeStatus(req.params.id, { studentId: req.user.id }, "Cancelled");
+  if (!order) return res.status(409).json({ message: "Only a waiting order can be cancelled" });
+  res.json({ id: order._id, status: order.status });
+}
+
+// ---------- shopkeeper ----------
+
+async function shopQueue(req, res) {
+  const orders = await Order.find({ shopId: req.user.shopId, status: { $in: [...inQueue, "Ready"] } })
+    .select("-fileId")
+    .populate("studentId", "name")
+    .sort({ createdAt: 1 });
+  res.json(orders);
+}
+
+async function getFile(req, res) {
+  // searching with the shop ID means another shop's order is simply not found
+  const order = await Order.findOne({
+    _id: req.params.id,
+    shopId: req.user.shopId,
+    status: { $in: [...inQueue, "Ready"] },
+  });
+  if (!order) return res.status(404).json({ message: "Order not found" });
+  res.json({ url: getPdfLink(order.fileId) });
+}
+
+async function updateStatus(req, res) {
+  const { status, reason } = req.body || {};
+  const shopStatuses = ["Printing", "Ready", "Collected", "Not collected", "Rejected"];
+  if (!shopStatuses.includes(status)) {
+    return res.status(400).json({ message: "Unknown status" });
+  }
+
+  const extra = {};
+  if (status === "Collected") extra.paymentStatus = "paid"; // the student pays at the counter
+  if (status === "Rejected") {
+    if (typeof reason !== "string" || !reason.trim()) {
+      return res.status(400).json({ message: "Tell the student why" });
+    }
+    extra.reason = reason.trim().slice(0, 200);
+  }
+
+  const order = await changeStatus(req.params.id, { shopId: req.user.shopId }, status, extra);
+  if (!order) return res.status(409).json({ message: `This order cannot be changed to ${status}` });
+  res.json({ id: order._id, status: order.status });
+}
+
+module.exports = { createOrder, myOrders, cancelOrder, shopQueue, getFile, updateStatus };

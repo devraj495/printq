@@ -17,4 +17,12 @@ function deletePdf(fileId) {
   return cloudinary.uploader.destroy(fileId, fileType);
 }
 
-module.exports = { savePdf, deletePdf };
+// a link that opens the private PDF for 5 minutes
+function getPdfLink(fileId) {
+  return cloudinary.utils.private_download_url(fileId, "", {
+    ...fileType,
+    expires_at: Math.floor(Date.now() / 1000) + 5 * 60,
+  });
+}
+
+module.exports = { savePdf, deletePdf, getPdfLink };

@@ -18,6 +18,7 @@ const orderSchema = new mongoose.Schema(
       enum: ["Pending", "Printing", "Ready", "Collected", "Not collected", "Cancelled", "Rejected"],
       default: "Pending",
     },
+    reason: { type: String, trim: true, maxlength: 200 }, // why the shop rejected it
     paymentStatus: { type: String, enum: ["unpaid", "paid"], default: "unpaid" },
   },
   { timestamps: true }
