@@ -25,6 +25,14 @@ async function seed() {
     console.log(`Ready: ${data.code} ${data.name} (${email})`);
   }
 
+  // Nobody can sign up as an admin, so the first one is made here.
+  const adminEmail = "admin@example.com";
+  if (!(await User.findOne({ email: adminEmail }))) {
+    const adminHash = await bcrypt.hash("admin12345", 10); // test password only
+    await User.create({ name: "Admin", email: adminEmail, passwordHash: adminHash, role: "admin" });
+  }
+  console.log(`Ready: admin (${adminEmail})`);
+
   await mongoose.disconnect();
 }
 
