@@ -6,7 +6,14 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ["student", "shopkeeper", "admin"], default: "student" },
-    shopId: { type: mongoose.Schema.Types.ObjectId, ref: "Shop" },
+    shopId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Shop",
+      // only a shopkeeper must have a shop
+      required: function () {
+        return this.role === "shopkeeper";
+      },
+    },
   },
   { timestamps: true }
 );

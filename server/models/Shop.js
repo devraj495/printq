@@ -5,7 +5,7 @@ const shopSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     block: { type: String, required: true, unique: true, trim: true },
     isOpen: { type: Boolean, default: true },
-    orderLimit: { type: Number, default: 20, min: 1 },
+    orderLimit: { type: Number, default: 20, min: 1, validate: Number.isInteger },
     activeOrders: { type: Number, default: 0, min: 0 },
     lastToken: { type: Number, default: 0 },
     bwPrice: { type: Number, required: true, min: 0 },

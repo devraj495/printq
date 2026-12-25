@@ -7,8 +7,8 @@ const orderSchema = new mongoose.Schema(
     shopId: { type: ObjectId, ref: "Shop", required: true },
     fileId: { type: String, required: true },
     fileName: { type: String, required: true },
-    pages: { type: Number, required: true, min: 1 },
-    copies: { type: Number, required: true, min: 1, max: 50 },
+    pages: { type: Number, required: true, min: 1, validate: Number.isInteger },
+    copies: { type: Number, required: true, min: 1, max: 50, validate: Number.isInteger },
     colour: { type: Boolean, default: false },
     sides: { type: String, enum: ["single", "double"], default: "single" },
     price: { type: Number, required: true, min: 0 },
@@ -23,8 +23,8 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-orderSchema.index({ shopId: 1, status: 1, createdAt: 1 });  // fast shop queue
-orderSchema.index({ studentId: 1, createdAt: -1 });         // fast "My Orders"
+orderSchema.index({ shopId: 1, status: 1, createdAt: 1 });    // fast shop queue
+orderSchema.index({ studentId: 1, createdAt: -1 });           // fast "My Orders"
 orderSchema.index({ shopId: 1, token: 1 }, { unique: true }); // no repeated token in a shop
 
 module.exports = mongoose.model("Order", orderSchema);
