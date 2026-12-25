@@ -4,7 +4,8 @@ const Order = require("../models/Order");
 const Shop = require("../models/Shop");
 const { savePdf, deletePdf, getPdfLink } = require("../services/fileStorage");
 const { sendNewOrder, sendShopChanged } = require("../services/live");
-const { changeStatus, inQueue } = require("../services/orderStatus");
+const payment = require("../services/payment");
+const { changeStatus, refundOrder, inQueue } = require("../services/orderStatus");
 
 async function createOrder(req, res) {
   const { shopId, sides = "single" } = req.body || {};
@@ -53,6 +54,11 @@ async function createOrder(req, res) {
   let fileId;
   try {
     fileId = await savePdf(req.file.buffer);
+    const price = pages * copies * (colour ? shop.colourPrice : shop.bwPrice);
+    const token = `${shop.code}-${String(shop.lastToken).padStart(3, "0")}`;
+    const online = payment.isOnline();
+    const razorpayOrderId = online ? await payment.startPayment(price, token) : undefined;
+
     const order = await Order.create({
       studentId: req.user.id,
       shopId: shop._id,
@@ -62,10 +68,12 @@ async function createOrder(req, res) {
       copies,
       colour,
       sides,
-      price: pages * copies * (colour ? shop.colourPrice : shop.bwPrice),
-      token: `${shop.code}-${String(shop.lastToken).padStart(3, "0")}`,
+      price,
+      token,
+      status: online ? "Awaiting payment" : "Pending",
+      razorpayOrderId,
     });
-    sendNewOrder(order);
+    if (!online) sendNewOrder(order); // an unpaid order is not shown to the shop yet
     sendShopChanged();
     res.status(201).json({
       id: order._id,
@@ -101,6 +109,47 @@ async function myOrders(req, res) {
   res.json(orders);
 }
 
+// what the Razorpay window needs to open
+async function getPayment(req, res) {
+  const order = await Order.findOne({ _id: req.params.id, studentId: req.user.id, status: "Awaiting payment" });
+  if (!order) return res.status(404).json({ message: "This order is not waiting for payment" });
+  res.json({
+    key: process.env.RAZORPAY_KEY_ID, // the public key; the secret never leaves the server
+    order_id: order.razorpayOrderId,
+    amount: payment.paise(order.price),
+    currency: "INR",
+    description: `Print order ${order.token}`,
+  });
+}
+
+async function confirmPayment(req, res) {
+  const { razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
+  if (typeof paymentId !== "string" || typeof signature !== "string") {
+    return res.status(400).json({ message: "Payment details are missing" });
+  }
+
+  const order = await Order.findOne({ _id: req.params.id, studentId: req.user.id });
+  if (!order?.razorpayOrderId) return res.status(404).json({ message: "Order not found" });
+  if (!payment.isRealPayment(order.razorpayOrderId, paymentId, signature)) {
+    return res.status(400).json({ message: "This payment could not be verified" });
+  }
+  if (order.razorpayPaymentId === paymentId) {
+    return res.json({ id: order._id, status: order.status }); // already confirmed
+  }
+
+  const paid = await changeStatus(order._id, { studentId: req.user.id }, "Pending", {
+    paymentStatus: "paid",
+    razorpayPaymentId: paymentId,
+  });
+  if (!paid) {
+    // the order was cancelled while the student was paying
+    await refundOrder(order, paymentId);
+    return res.status(409).json({ message: "This order was already cancelled. Your payment will be refunded." });
+  }
+  sendNewOrder(paid);
+  res.json({ id: paid._id, status: paid.status });
+}
+
 async function cancelOrder(req, res) {
   const order = await changeStatus(req.params.id, { studentId: req.user.id }, "Cancelled");
   if (!order) return res.status(409).json({ message: "Only a waiting order can be cancelled" });
@@ -109,8 +158,11 @@ async function cancelOrder(req, res) {
 
 // ---------- shopkeeper ----------
 
+// a shop never sees an order that is not paid yet
+const shopCanSee = ["Pending", "Printing", "Ready"];
+
 async function shopQueue(req, res) {
-  const orders = await Order.find({ shopId: req.user.shopId, status: { $in: [...inQueue, "Ready"] } })
+  const orders = await Order.find({ shopId: req.user.shopId, status: { $in: shopCanSee } })
     .select("-fileId")
     .populate("studentId", "name")
     .sort({ createdAt: 1 });
@@ -122,7 +174,7 @@ async function getFile(req, res) {
   const order = await Order.findOne({
     _id: req.params.id,
     shopId: req.user.shopId,
-    status: { $in: [...inQueue, "Ready"] },
+    status: { $in: shopCanSee },
   });
   if (!order) return res.status(404).json({ message: "Order not found" });
   res.json({ url: getPdfLink(order.fileId) });
@@ -149,4 +201,13 @@ async function updateStatus(req, res) {
   res.json({ id: order._id, status: order.status });
 }
 
-module.exports = { createOrder, myOrders, cancelOrder, shopQueue, getFile, updateStatus };
+module.exports = {
+  createOrder,
+  myOrders,
+  getPayment,
+  confirmPayment,
+  cancelOrder,
+  shopQueue,
+  getFile,
+  updateStatus,
+};

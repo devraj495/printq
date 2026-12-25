@@ -3,6 +3,7 @@ const http = require("http");
 const app = require("./app");
 const connectDB = require("./config/db");
 const { startLive } = require("./services/live");
+const { cancelUnpaidOrders } = require("./services/orderStatus");
 
 const PORT = process.env.PORT || 4000;
 
@@ -16,6 +17,11 @@ async function startServer() {
       console.error("Could not start server:", err.message); // for example, the port is busy
       process.exit(1);
     });
+    // every minute, free the places held by unpaid orders
+    const tidy = () => cancelUnpaidOrders().catch((err) => console.error("Tidy failed:", err.message));
+    tidy();
+    setInterval(tidy, 60 * 1000);
+
     server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   } catch (err) {
     console.error("Could not start server:", err.message);

@@ -10,6 +10,8 @@ router.use(requireAuth); // every order route needs a login
 // student
 router.post("/", requireRole("student"), uploadLimit, uploadPdf, orders.createOrder);
 router.get("/my", requireRole("student"), orders.myOrders);
+router.get("/:id/payment", requireRole("student"), orders.getPayment);
+router.post("/:id/payment", requireRole("student"), orders.confirmPayment);
 router.patch("/:id/cancel", requireRole("student"), orders.cancelOrder);
 
 // shopkeeper

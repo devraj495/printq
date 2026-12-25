@@ -15,11 +15,17 @@ const orderSchema = new mongoose.Schema(
     token: { type: String, required: true },
     status: {
       type: String,
-      enum: ["Pending", "Printing", "Ready", "Collected", "Not collected", "Cancelled", "Rejected"],
+      enum: ["Awaiting payment", "Pending", "Printing", "Ready", "Collected", "Not collected", "Cancelled", "Rejected"],
       default: "Pending",
     },
     reason: { type: String, trim: true, maxlength: 200 }, // why the shop rejected it
-    paymentStatus: { type: String, enum: ["unpaid", "paid"], default: "unpaid" },
+    paymentStatus: {
+      type: String,
+      enum: ["unpaid", "paid", "refund pending", "refunded"],
+      default: "unpaid",
+    },
+    razorpayOrderId: { type: String },   // set only for online payment
+    razorpayPaymentId: { type: String },
   },
   { timestamps: true }
 );
