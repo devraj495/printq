@@ -15,7 +15,8 @@ const User = require("../models/User");
 const Shop = require("../models/Shop");
 const Order = require("../models/Order");
 
-const fakes = { uploadFails: false, deleted: [], refunds: [] };
+const realFetch = global.fetch;
+const fakes = { uploadFails: false, storageFails: false, deleted: [], refunds: [] };
 
 cloudinary.uploader.upload_stream = (options, done) => {
   const stream = new Writable({ write: (chunk, encoding, next) => next() });
@@ -25,6 +26,10 @@ cloudinary.uploader.upload_stream = (options, done) => {
   return stream;
 };
 cloudinary.uploader.destroy = async (id) => fakes.deleted.push(id);
+global.fetch = (url, options) => {
+  if (!String(url).includes("cloudinary.com")) return realFetch(url, options);
+  return Promise.resolve(fakes.storageFails ? new Response("", { status: 401 }) : new Response("%PDF-test"));
+};
 payment.startPayment = async () => "order_test";
 payment.refund = async (paymentId) => fakes.refunds.push(paymentId);
 
@@ -79,4 +84,6 @@ async function placeOrder(cookie, shopId, { pages = 1, file, ...fields } = {}) {
   return call("POST", "/orders", { cookie, form });
 }
 
-module.exports = { start, stop, call, makeShop, loginAs, placeOrder, fakes };
+const openFile = (cookie, id) => fetch(`${base}/orders/${id}/file`, { headers: { cookie } });
+
+module.exports = { start, stop, openFile, call, makeShop, loginAs, placeOrder, fakes };

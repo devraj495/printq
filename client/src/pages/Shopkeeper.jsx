@@ -44,22 +44,9 @@ export default function Shopkeeper() {
   const setStatus = (order, status, reason) =>
     run(() => api(`/orders/${order._id}/status`, { method: "PATCH", body: { status, reason } }));
 
-  async function openPdf(order) {
-    // open the tab during the click, or the browser blocks it as a pop-up
-    const tab = window.open("", "_blank");
-    await run(async () => {
-      try {
-        const { url } = await api(`/orders/${order._id}/file`);
-        if (tab) tab.location = url;
-        else window.location = url;
-      } catch (err) {
-        tab?.close();
-        throw err;
-      }
-      if (order.status === "Pending") {
-        await api(`/orders/${order._id}/status`, { method: "PATCH", body: { status: "Printing" } });
-      }
-    });
+  function openPdf(order) {
+    window.open(`/api/orders/${order._id}/file`, "_blank"); // the backend checks the login and the shop
+    if (order.status === "Pending") setStatus(order, "Printing");
   }
 
   function saveSettings(event) {

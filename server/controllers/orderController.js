@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const { PDFDocument } = require("pdf-lib");
 const Order = require("../models/Order");
 const Shop = require("../models/Shop");
-const { savePdf, deletePdf, getPdfLink } = require("../services/fileStorage");
+const { savePdf, deletePdf, readPdf } = require("../services/fileStorage");
 const { sendNewOrder, sendShopChanged } = require("../services/live");
 const payment = require("../services/payment");
 const { changeStatus, refundOrder, inQueue } = require("../services/orderStatus");
@@ -177,7 +177,22 @@ async function getFile(req, res) {
     status: { $in: shopCanSee },
   });
   if (!order) return res.status(404).json({ message: "Order not found" });
-  res.json({ url: getPdfLink(order.fileId) });
+
+  let pdf;
+  try {
+    pdf = await readPdf(order.fileId);
+  } catch (err) {
+    console.error("PDF not opened for order", order.token, err.message);
+    return res.status(502).json({ message: "The PDF could not be opened. Please try again." });
+  }
+  // "inline" shows the PDF in the tab instead of downloading it
+  res.set({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `inline; filename="${order.token}.pdf"`,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.send(pdf);
 }
 
 async function updateStatus(req, res) {

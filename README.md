@@ -50,7 +50,7 @@ These come from the seed script. Change them before any real use.
 
 Run `npm test`. The first run downloads a small test database. The tests never use your real database, Cloudinary or Razorpay.
 
-There are 11 tests. They cover the price, bad files, roles, status order, full shops, failed uploads and payment checks.
+There are 12 tests. They cover the price, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
 
 ## How it works
 
@@ -67,7 +67,7 @@ A request goes through: route > middleware (checks) > controller > model > reply
 
 - **The server decides the price.** It counts the pages itself, because a browser can send a false number.
 - **One database update takes a queue place.** It checks the limit and adds 1 together, so two students cannot take the last place.
-- **PDFs are private.** The shopkeeper gets a link that works for 5 minutes, only for orders in their own shop.
+- **PDFs are private.** The backend checks the login and the shop, then sends the file itself. The storage link never reaches a browser.
 - **"Ready" is a manual click.** A website cannot know if the paper jammed.
 - **"Ready" frees the queue place.** Prints that nobody collects do not block the shop.
 - **Shops have codes such as 34A.** One block can have many shops, and the token shows the right one.
@@ -88,7 +88,7 @@ All addresses start with `/api`.
 | PATCH /orders/:id/cancel | Student | Cancel an order |
 | GET, POST /orders/:id/payment | Student | Start or confirm online payment |
 | GET /orders/queue | Shopkeeper | Orders for own shop |
-| GET /orders/:id/file | Shopkeeper | 5-minute PDF link |
+| GET /orders/:id/file | Shopkeeper | Open the PDF |
 | PATCH /orders/:id/status | Shopkeeper | Change the status |
 | POST /admin/shops | Admin | Add a shop and its login |
 
@@ -97,7 +97,8 @@ All addresses start with `/api`.
 1. **Git showed 578 files.** `.gitignore` was empty, so `node_modules` was included. Adding it fixed this.
 2. **The server said "running" when it had failed.** Port 4000 was busy and the error was ignored. The server now shows the error and stops.
 3. **An order accepted 1.5 copies.** The model did not check for whole numbers. It does now.
-4. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
+4. **The PDF tab stayed empty after clicking Print.** The page sent the shopkeeper to a storage link. The backend now sends the PDF itself and tells the browser to show it.
+5. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
 
 ## Use of AI tools
 
@@ -113,7 +114,6 @@ All addresses start with `/api`.
 
 ## Limitations
 
-- A PDF link works for anyone who has it until it expires after 5 minutes.
 - A stolen login works for up to 2 hours, even after logout.
 - Checking that a file is a PDF does not prove that it is safe.
 - If a student pays but closes the browser before it reports back, the order is not confirmed. A Razorpay webhook would fix this.

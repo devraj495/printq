@@ -1,7 +1,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
-const { start, stop, call, makeShop, loginAs, placeOrder, fakes } = require("./setup");
+const { start, stop, call, makeShop, loginAs, placeOrder, openFile, fakes } = require("./setup");
 const Shop = require("../models/Shop");
 const Order = require("../models/Order");
 const { cancelUnpaidOrders } = require("../services/orderStatus");
@@ -85,6 +85,21 @@ test("each role reaches only its own routes and orders", async () => {
   assert.equal((await setStatus(otherKeeper, id, "Printing")).status, 409);
   assert.equal((await call("PATCH", `/orders/${id}/cancel`, { cookie: await loginAs("student") })).status, 409);
   assert.equal((await call("GET", "/orders/queue", { cookie: keeper })).body.length, 1);
+});
+
+test("the shop opens the PDF in the browser, and a storage error is clear", async () => {
+  const shop = await makeShop();
+  const keeper = await loginAs("shopkeeper", shop._id);
+  const { id } = (await placeOrder(await loginAs("student"), shop._id)).body;
+
+  const res = await openFile(keeper, id);
+  assert.equal(res.headers.get("content-type"), "application/pdf");
+  assert.match(res.headers.get("content-disposition"), /^inline/); // shown, not downloaded
+  assert.equal(await res.text(), "%PDF-test");
+
+  fakes.storageFails = true;
+  assert.equal((await openFile(keeper, id)).status, 502);
+  fakes.storageFails = false;
 });
 
 test("status follows the order Pending, Printing, Ready, Collected", async () => {

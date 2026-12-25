@@ -17,12 +17,16 @@ function deletePdf(fileId) {
   return cloudinary.uploader.destroy(fileId, fileType);
 }
 
-// a link that opens the private PDF for 5 minutes
-function getPdfLink(fileId) {
-  return cloudinary.utils.private_download_url(fileId, "", {
+// Reads the private PDF from Cloudinary. The link is used only here, so it never
+// reaches a browser.
+async function readPdf(fileId) {
+  const link = cloudinary.utils.private_download_url(fileId, "", {
     ...fileType,
-    expires_at: Math.floor(Date.now() / 1000) + 5 * 60,
+    expires_at: Math.floor(Date.now() / 1000) + 60,
   });
+  const res = await fetch(link, { signal: AbortSignal.timeout(20 * 1000) }); // give up after 20 seconds
+  if (!res.ok) throw new Error(`Cloudinary replied ${res.status} ${res.headers.get("x-cld-error") || ""}`);
+  return Buffer.from(await res.arrayBuffer());
 }
 
-module.exports = { savePdf, deletePdf, getPdfLink };
+module.exports = { savePdf, deletePdf, readPdf };
