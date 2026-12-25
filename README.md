@@ -92,6 +92,18 @@ All addresses start with `/api`.
 | PATCH /orders/:id/status | Shopkeeper | Change the status |
 | POST /admin/shops | Admin | Add a shop and its login |
 
+## Branches
+
+| Branch | Work that belongs there | Main folders |
+|---|---|---|
+| `main` | The complete, working app | Everything |
+| `frontend` | React screens and styles | `client/` |
+| `backend` | API, database, live updates and payment | `server/`, except `server/test/` |
+| `testing` | Automated tests | `server/test/` |
+| `docs` | README and notes | `README.md`, `NOTES.md` |
+
+Every branch starts from `main` and holds the full project, so the app runs on any of them. Each change is made on its own branch, tested, and then merged into `main`. The branches were added after the first version was built on `main`.
+
 ## Problems found and fixed
 
 1. **Git showed 578 files.** `.gitignore` was empty, so `node_modules` was included. Adding it fixed this.
