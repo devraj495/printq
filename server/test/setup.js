@@ -1,6 +1,7 @@
 // Starts the real app with a throw-away database. Cloudinary and Razorpay are
 // replaced with fakes, so tests never use real accounts.
 process.env.JWT_SECRET = "test-secret";
+process.env.CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_SECRET = "fake";
 process.env.RAZORPAY_KEY_ID = "";
 process.env.RAZORPAY_KEY_SECRET = "";
 
