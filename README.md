@@ -1,0 +1,125 @@
+# PrintQ
+
+PrintQ lets students send a PDF to a campus print shop, get a token, and go only when the print is ready.
+
+## The problem
+
+Before exams, students wait in long lines at print shops. They cannot see which shop is busy, and shopkeepers get too much work at once.
+
+Each shop in PrintQ has an order limit. When the shop is full, it stops taking orders, and students can choose another shop.
+
+## Features
+
+| Student | Shopkeeper | Admin |
+|---|---|---|
+| Sign up and log in | See new orders live | Add shops |
+| See how busy each shop is | Open the PDF and print | Create shopkeeper logins |
+| Upload a PDF and get a price and token | Mark orders ready, collected or rejected | |
+| Get live status updates | Open or close the shop | |
+| Cancel a waiting order | Change prices and the order limit | |
+
+Online payment with Razorpay test mode is optional. Without Razorpay keys, students pay at the counter.
+
+## Tools
+
+React, Node.js, Express, MongoDB (Mongoose), Socket.io, Cloudinary and Razorpay.
+
+## Run it on your computer
+
+You need Node.js 22.12 or newer, a MongoDB database and a free Cloudinary account.
+
+1. Install the packages: `npm run setup`
+2. Copy `server/.env.example` to `server/.env` and fill in your values.
+3. In Cloudinary, open **Settings > Security** and allow delivery of PDF and ZIP files.
+4. Add test data: `npm run seed --prefix server`
+5. Start the backend: `npm run dev --prefix server`
+6. In a second terminal, start React: `npm run dev --prefix client`
+7. Open http://localhost:5173
+
+### Test accounts
+
+These come from the seed script. Change them before any real use.
+
+| Role | Email | Password |
+|---|---|---|
+| Shopkeeper (34A) | shop34a@example.com | shop12345 |
+| Admin | admin@example.com | admin12345 |
+| Student | Create one on the login page | |
+
+## Tests
+
+Run `npm test`. The first run downloads a small test database. The tests never use your real database, Cloudinary or Razorpay.
+
+There are 11 tests. They cover the price, bad files, roles, status order, full shops, failed uploads and payment checks.
+
+## How it works
+
+```
+React  --- API requests --->  Express  --->  MongoDB (users, shops, orders)
+React  <-- live updates --->  Socket.io      Cloudinary (private PDFs)
+```
+
+A request goes through: route > middleware (checks) > controller > model > reply.
+
+**Order status:** Awaiting payment (online only) > Pending > Printing > Ready > Collected. An order can also be Cancelled, Rejected or Not collected.
+
+### Main decisions
+
+- **The server decides the price.** It counts the pages itself, because a browser can send a false number.
+- **One database update takes a queue place.** It checks the limit and adds 1 together, so two students cannot take the last place.
+- **PDFs are private.** The shopkeeper gets a link that works for 5 minutes, only for orders in their own shop.
+- **"Ready" is a manual click.** A website cannot know if the paper jammed.
+- **"Ready" frees the queue place.** Prints that nobody collects do not block the shop.
+- **Shops have codes such as 34A.** One block can have many shops, and the token shows the right one.
+
+## API
+
+All addresses start with `/api`.
+
+| Method and address | Who | Use |
+|---|---|---|
+| POST /auth/register, /auth/login | Anyone | Sign up, log in |
+| POST /auth/logout | Anyone | Log out |
+| GET /auth/me | Logged in | Current user |
+| GET /shops | Logged in | List shops |
+| GET, PATCH /shops/mine | Shopkeeper | See or change own shop |
+| POST /orders | Student | Upload a PDF and order |
+| GET /orders/my | Student | Own orders |
+| PATCH /orders/:id/cancel | Student | Cancel an order |
+| GET, POST /orders/:id/payment | Student | Start or confirm online payment |
+| GET /orders/queue | Shopkeeper | Orders for own shop |
+| GET /orders/:id/file | Shopkeeper | 5-minute PDF link |
+| PATCH /orders/:id/status | Shopkeeper | Change the status |
+| POST /admin/shops | Admin | Add a shop and its login |
+
+## Problems found and fixed
+
+1. **Git showed 578 files.** `.gitignore` was empty, so `node_modules` was included. Adding it fixed this.
+2. **The server said "running" when it had failed.** Port 4000 was busy and the error was ignored. The server now shows the error and stops.
+3. **An order accepted 1.5 copies.** The model did not check for whole numbers. It does now.
+4. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
+
+## Use of AI tools
+
+**CodeZero** reviewed the early backend code:
+
+| What it said | How it was checked | Result |
+|---|---|---|
+| The server could say "running" after a failed start | Started it in two terminals | Correct, and fixed |
+| Copies could be decimals | Tested an order with 1.5 copies | Correct, and fixed |
+| The project had no commits | Ran `git log` | Wrong, a commit existed |
+
+**Claude** guided the first steps (server, database, login and shops). It then wrote most of the code for orders, live updates, payment, tests, the React screens and this README.
+
+## Limitations
+
+- A PDF link works for anyone who has it until it expires after 5 minutes.
+- A stolen login works for up to 2 hours, even after logout.
+- Checking that a file is a PDF does not prove that it is safe.
+- If a student pays but closes the browser before it reports back, the order is not confirmed. A Razorpay webhook would fix this.
+- A failed refund is saved as "refund pending" and must be completed in Razorpay.
+- Live updates work with one server. More servers would need a shared Socket.io adapter.
+
+## Future scope
+
+OTP login for shopkeepers, Word and photo files, estimated waiting time, limits for students who do not collect prints, and support for more campuses.

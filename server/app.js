@@ -1,3 +1,4 @@
+const path = require("path");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const authRoutes = require("./routes/authRoutes");
@@ -24,6 +25,13 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.use("/api", notFound);
+
+// When online, Express also serves the built React app, so everything has one address.
+if (process.env.NODE_ENV === "production") {
+  const site = path.join(__dirname, "../client/dist");
+  app.use(express.static(site));
+  app.use((req, res) => res.sendFile(path.join(site, "index.html")));
+}
 app.use(errorHandler);
 
 module.exports = app;
