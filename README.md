@@ -53,7 +53,7 @@ These come from the seed script. Change them before any real use.
 
 Run `npm test`. The first run downloads a small test database. The tests never use your real database, Cloudinary or Razorpay.
 
-There are 18 tests. They cover prices, sales reports, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
+There are 20 tests. They cover prices, sales reports, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
 
 ## How it works
 
@@ -121,16 +121,18 @@ Every branch starts from `main` and holds the full project, so the app runs on a
 2. **The server said "running" when it had failed.** Port 4000 was busy and the error was ignored. The server now shows the error and stops.
 3. **An order accepted 1.5 copies.** The model did not check for whole numbers. It does now.
 4. **The PDF tab stayed empty after clicking Print.** Testing each link showed that Cloudinary's download link took over 12 seconds, while its signed delivery link took 1 to 2. The backend now uses the signed link and sends the PDF itself.
-5. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
+5. **A student could get a print and a refund.** If the same payment confirmation arrived twice at once, the second one refunded a good order. The server now looks at the order again before refunding.
+6. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
 
 ## Use of AI tools
 
-**CodeZero** reviewed the early backend code:
+**CodeZero** reviewed the code at different stages:
 
 | What it said | How it was checked | Result |
 |---|---|---|
 | The server could say "running" after a failed start | Started it in two terminals | Correct, and fixed |
 | Copies could be decimals | Tested an order with 1.5 copies | Correct, and fixed |
+| A repeated payment confirmation refunds a good order | Wrote a test that sends it 3 times at once. It failed, then passed after the fix. | Correct, and fixed |
 | The project had no commits | Ran `git log` | Wrong, a commit existed |
 
 **Claude** guided the first steps (server, database, login and shops). It then wrote most of the code for orders, live updates, payment, tests, the React screens and this README.
@@ -139,7 +141,7 @@ The photos in `client/public/images/` were made with Google Gemini, from prompts
 
 ## Limitations
 
-- A stolen login works for up to 2 hours, even after logout.
+- A stolen login works for up to 2 hours, even after logout or a password change.
 - Checking that a file is a PDF does not prove that it is safe.
 - If a student pays but closes the browser before it reports back, the order is not confirmed. A Razorpay webhook would fix this.
 - A failed refund is saved as "refund pending" and must be completed in Razorpay.
