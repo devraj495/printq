@@ -95,8 +95,15 @@ export default function Landing({ user }) {
 
       <footer>
         <span className="logo">PrintQ</span>
+        <p className="slogan">Print now. Collect later.</p>
+        <Link className="button" to={start}>Start printing</Link>
+        <nav aria-label="Footer">
+          <a href="#how">How it works</a>
+          <a href="#shops">Shops</a>
+          <a href="#questions">Questions</a>
+          <Link to="/login">Shop owner login</Link>
+        </nav>
         <p>A student project that makes campus printing easier.</p>
-        <Link to="/login">Shop owner or admin? Log in here</Link>
       </footer>
     </div>
   );
