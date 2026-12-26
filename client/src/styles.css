@@ -150,6 +150,14 @@ textarea { resize: vertical; }
 #shops { background: var(--paper); }
 .shopcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px; }
 .shopcards li { background: var(--sheet); border-radius: 12px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 8px; align-content: start; }
+.shopcards li { position: relative; transition: transform 0.15s; }
+.shopcards h3 a { color: inherit; text-decoration: none; }
+.shopcards h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.shopcards li:hover { transform: translateY(-3px); }
+.shopcards li:hover .go { text-decoration: underline; }
+.shopcards li:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.shopcards h3 a:focus-visible { outline: 0; }
+.go { color: var(--accent-dark); font-weight: 650; margin-top: 4px; }
 .shopcards .code { font-size: 1.3rem; }
 .shopcards h3 { font-size: 1.15rem; }
 dl { margin: 6px 0 0; } dl div { display: flex; justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--line); } dt { color: var(--grey); } dd { margin: 0; }

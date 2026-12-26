@@ -70,7 +70,8 @@ export default function Landing({ user }) {
           {shops?.map((shop) => (
             <li key={shop._id}>
               <div className="row between"><span className="code">{shop.code}</span><OpenBadge shop={shop} /></div>
-              <h3>{shop.name}</h3>
+              {/* the link covers the whole card; logged-out visitors are asked to log in first */}
+              <h3><Link to={`/app/new?shop=${shop._id}`}>{shop.name}</Link></h3>
               <p className="muted">Block {shop.block}{shop.hours && `, ${shop.hours}`}</p>
               <Queue shop={shop} />
               <dl>
@@ -79,6 +80,7 @@ export default function Landing({ user }) {
                 {shop.spiralPrice > 0 && <div><dt>Spiral binding</dt><dd>₹{shop.spiralPrice} a copy</dd></div>}
                 {shop.laminationPrice > 0 && <div><dt>Lamination</dt><dd>₹{shop.laminationPrice} a page</dd></div>}
               </dl>
+              <span className="go" aria-hidden="true">{shop.isOpen && shop.activeOrders < shop.orderLimit ? "Order here" : "See this shop"}</span>
             </li>
           ))}
         </ul>

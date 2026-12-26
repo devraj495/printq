@@ -7,7 +7,7 @@ export default function NewOrder() {
   const { shops, orders, placed } = useOutletContext();
   const [params] = useSearchParams();
   const earlier = orders.find((o) => o._id === params.get("again")); // "Order again" fills in the old choices
-  const [chosen, setChosen] = useState(earlier?.shopId._id || null);
+  const [chosen, setChosen] = useState(earlier?.shopId._id || params.get("shop")); // "?shop=" comes from a card on the landing page
 
   return (
     <section>

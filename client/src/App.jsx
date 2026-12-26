@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { api } from "./services/api.js";
 import Landing from "./pages/Landing.jsx";
 import Login from "./pages/Login.jsx";
@@ -32,10 +32,24 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Landing user={user} />} />
-        <Route path="/login" element={user ? <Navigate to="/app" replace /> : <Login onLogin={setUser} />} />
-        <Route path="/app/*" element={user ? <RoleApp user={user} setUser={setUser} logout={logout} /> : <Navigate to="/login" replace />} />
+        <Route path="/login" element={user ? <AfterLogin /> : <Login onLogin={setUser} />} />
+        <Route path="/app/*" element={user ? <RoleApp user={user} setUser={setUser} logout={logout} /> : <AskLogin />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
+}
+
+// Sends a visitor to the login page and remembers the page they wanted.
+function AskLogin() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
+}
+
+// After login, opens the remembered page. Only our own /app pages are allowed,
+// so a bad link cannot use our login page to send someone to another website.
+function AfterLogin() {
+  const [params] = useSearchParams();
+  const next = params.get("next") || "";
+  return <Navigate to={/^\/app(\/|\?|$)/.test(next) ? next : "/app"} replace />;
 }
