@@ -77,9 +77,9 @@ async function makePdf(pages) {
   return Buffer.from(await doc.save());
 }
 
-async function placeOrder(cookie, shopId, { pages = 1, file, ...fields } = {}) {
+async function placeOrder(cookie, shopId, { pages = 1, file, fileName = "notes.pdf", ...fields } = {}) {
   const form = new FormData();
-  form.append("file", new Blob([file || (await makePdf(pages))]), "notes.pdf");
+  form.append("file", new Blob([file || (await makePdf(pages))]), fileName);
   form.append("shopId", String(shopId));
   for (const [key, value] of Object.entries({ copies: 1, ...fields })) form.append(key, String(value));
   return call("POST", "/orders", { cookie, form });

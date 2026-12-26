@@ -77,7 +77,8 @@ async function createOrder(req, res) {
       studentId: req.user.id,
       shopId: shop._id,
       fileId,
-      fileName: req.file.originalname,
+      // the upload library reads names as Latin letters, so Hindi names need this repair
+      fileName: Buffer.from(req.file.originalname, "latin1").toString("utf8"),
       pages,
       copies,
       colour,
@@ -186,7 +187,12 @@ async function confirmPayment(req, res) {
     razorpayPaymentId: paymentId,
   });
   if (!paid) {
-    // the order was cancelled while the student was paying
+    // Look again: the same confirmation may have arrived twice at once, and the other one won.
+    // Refunding here would give the student a free print. (Found by CodeZero.)
+    const now = await Order.findById(order._id);
+    if (now.razorpayPaymentId === paymentId) return res.json({ id: now._id, status: now.status });
+
+    // the order was really cancelled while the student was paying
     await refundOrder(order, paymentId);
     return res.status(409).json({ message: "This order was already cancelled. Your payment will be refunded." });
   }

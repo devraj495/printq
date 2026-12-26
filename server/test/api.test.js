@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const { start, stop, call, makeShop, loginAs, placeOrder, openFile, openText, fakes } = require("./setup");
 const Shop = require("../models/Shop");
 const Order = require("../models/Order");
+const User = require("../models/User");
 const { cancelUnpaidOrders } = require("../services/orderStatus");
 
 before(start);
@@ -204,6 +205,14 @@ test("online payment: only a real signature sends the order to the shop", async 
   assert.equal((await pay(first.id, "pay_1", sign("pay_1"))).status, 200);
   assert.equal(await queue(), 1);
 
+  // the same confirmation twice at once must not refund a good order
+  const twice = (await placeOrder(student, shop._id)).body;
+  const replies = await Promise.all([1, 2, 3].map(() => pay(twice.id, "pay_x", sign("pay_x"))));
+  assert.deepEqual(replies.map((r) => r.status), [200, 200, 200]);
+  assert.equal((await Order.findById(twice.id)).paymentStatus, "paid");
+  assert.deepEqual(fakes.refunds, []);
+  for (const s of ["Printing", "Ready", "Collected"]) await setStatus(keeper, twice.id, s);
+
   // a rejected order that was paid is refunded
   assert.equal((await setStatus(keeper, first.id, "Rejected")).status, 400); // a reason is needed
   await setStatus(keeper, first.id, "Rejected", "No ink");
@@ -278,8 +287,26 @@ test("profile and password", async () => {
   assert.equal(shops[0].lastToken, undefined);
 });
 
+test("signup checks the email, name and password", async () => {
+  const signup = (changes) =>
+    call("POST", "/auth/register", { body: { name: "A", email: "ok@example.com", password: "test12345", ...changes } });
+  assert.equal((await signup({ email: "@" })).status, 400);
+  assert.equal((await signup({ name: "x".repeat(81) })).status, 400);
+  assert.equal((await signup({ password: "é".repeat(72) })).status, 400); // 144 bytes; bcrypt reads only 72
+});
+
+test("Hindi file names stay readable", async () => {
+  const shop = await makeShop();
+  const student = await loginAs("student");
+  await placeOrder(student, shop._id, { fileName: "नोट्स.pdf" });
+  assert.equal((await call("GET", "/orders/my", { cookie: student })).body[0].fileName, "नोट्स.pdf");
+});
+
 test("errors are JSON and show no file paths", async () => {
   const student = await loginAs("student");
+  assert.equal((await call("PATCH", "/auth/me", { cookie: student, body: { name: "x".repeat(200000) } })).status, 413);
+  await User.deleteOne({ role: "student", _id: (await call("GET", "/auth/me", { cookie: student })).body.id });
+  assert.equal((await call("PATCH", "/auth/me", { cookie: student, body: { name: "Gone" } })).status, 401);
   assert.equal((await call("PATCH", "/orders/not-an-id/cancel", { cookie: student })).status, 400);
   assert.deepEqual((await call("GET", "/nothing")).body, { message: "Not found" });
 });

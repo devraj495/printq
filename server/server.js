@@ -10,6 +10,7 @@ const PORT = process.env.PORT || 4000;
 // connect to the database first, then start the server
 async function startServer() {
   try {
+    if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is missing in .env"); // logins need it
     await connectDB();
     const server = http.createServer(app); // Express and Socket.io share one server
     startLive(server);

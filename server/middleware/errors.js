@@ -7,6 +7,7 @@ function notFound(req, res) {
 function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
   if (err.type === "entity.parse.failed") return res.status(400).json({ message: "The JSON is not valid" });
+  if (err.type === "entity.too.large") return res.status(413).json({ message: "That is too much text" });
   if (err.name === "CastError") return res.status(400).json({ message: "That ID is not valid" });
   if (err.name === "ValidationError") return res.status(400).json({ message: "Some details are not valid" });
 
