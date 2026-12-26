@@ -176,8 +176,8 @@ test("the shop sees the student's message", async () => {
   const shop = await makeShop();
   const student = await loginAs("student");
   const keeper = await loginAs("shopkeeper", shop._id);
-  await placeOrder(student, shop._id, { note: "  Print only pages 2 to 5  " });
-  assert.equal((await call("GET", "/orders/queue", { cookie: keeper })).body[0].note, "Print only pages 2 to 5");
+  await placeOrder(student, shop._id, { note: "  Staple each copy  " });
+  assert.equal((await call("GET", "/orders/queue", { cookie: keeper })).body[0].note, "Staple each copy");
   assert.equal((await placeOrder(student, shop._id, { note: "x".repeat(301) })).status, 400);
 });
 

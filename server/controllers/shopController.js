@@ -54,7 +54,8 @@ async function updateMyShop(req, res) {
   const mine = { _id: req.user.shopId, removed: { $ne: true } };
   if (changes.isOpen) {
     const now = await Shop.findOne(mine);
-    if (!(changes.bwPrice ?? now?.bwPrice) || !(changes.colourPrice ?? now?.colourPrice)) {
+    if (!now) return res.status(404).json({ message: "Shop not found" });
+    if (!(changes.bwPrice ?? now.bwPrice) || !(changes.colourPrice ?? now.colourPrice)) {
       return res.status(409).json({ message: "Set your printing prices before you open the shop" });
     }
   }
