@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { isEmail, isPassword } = require("../services/checks");
 
 const cookieOptions = {
   httpOnly: true,                                // page scripts cannot read it
@@ -21,10 +22,10 @@ async function register(req, res) {
   if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
     return res.status(400).json({ message: "Name, email and password are required" });
   }
-  if (!name.trim() || !email.includes("@")) {
+  if (!name.trim() || name.length > 80 || !isEmail(email)) {
     return res.status(400).json({ message: "Enter a valid name and email" });
   }
-  if (password.length < 8 || password.length > 72) {
+  if (!isPassword(password)) {
     return res.status(400).json({ message: "Password must be 8 to 72 characters" });
   }
 
@@ -87,12 +88,13 @@ async function updateMe(req, res) {
     { $set: { name: name.trim(), phone: phone.trim(), college: college.trim().slice(0, 100) } },
     { returnDocument: "after" }
   );
+  if (!user) return res.status(401).json({ message: "Please log in" });
   res.json(publicUser(user));
 }
 
 async function changePassword(req, res) {
   const { current, next } = req.body || {};
-  if (typeof current !== "string" || typeof next !== "string" || next.length < 8 || next.length > 72) {
+  if (typeof current !== "string" || typeof next !== "string" || !isPassword(next)) {
     return res.status(400).json({ message: "The new password must be 8 to 72 characters" });
   }
   const user = await User.findById(req.user.id).select("+passwordHash");

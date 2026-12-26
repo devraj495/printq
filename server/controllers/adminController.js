@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const Order = require("../models/Order");
 const Shop = require("../models/Shop");
 const User = require("../models/User");
+const { isEmail, isPassword } = require("../services/checks");
 const { sendShopChanged } = require("../services/live");
 
 // Creates a shop and the login for its shopkeeper together. The shop starts closed
@@ -16,7 +17,7 @@ async function createShop(req, res) {
   if (!/^[a-z0-9]{2,6}$/i.test(code.trim())) {
     return res.status(400).json({ message: "The code must be 2 to 6 letters or numbers, like 34A" });
   }
-  if (!email.includes("@") || password.length < 8 || password.length > 72) {
+  if (!isEmail(email) || !isPassword(password)) {
     return res.status(400).json({ message: "Enter a valid email and a password of 8 to 72 characters" });
   }
 
