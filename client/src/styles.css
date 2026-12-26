@@ -57,8 +57,10 @@ input, select { font: inherit; font-weight: 400; width: 100%; min-height: 42px; 
 
 /* login */
 .login { display: grid; grid-template-columns: 1.25fr 1fr; background: var(--sheet); }
-.login .intro { min-height: max(620px, 78vh); padding: clamp(24px, 4vw, 56px); background: #e9e2d8 url("/images/hero.jpg") 50% 78% / cover; }
-.login h1 { font-size: clamp(2.5rem, 4.6vw, 4.1rem); max-width: 11ch; margin: clamp(28px, 5vh, 56px) 0 14px; }
+/* The photo is moved so the printer always starts 350px from the top. The text stays
+   on the empty wall above it, on any screen size. */
+.login .intro { min-height: clamp(600px, 78vh, 350px + 29vw); padding: 40px clamp(24px, 4vw, 56px); background: #e9e2d8 url("/images/hero.jpg") 0 calc(350px - 40.4vw) / 100% auto no-repeat; }
+.login h1 { font-size: clamp(2.5rem, 4vw, 3.9rem); max-width: 11ch; margin: 24px 0 14px; }
 .login .intro p { max-width: 32ch; font-size: 1.12rem; }
 .login form { align-self: center; width: min(100%, 420px); margin: 0 auto; padding: 32px 24px 96px; display: grid; gap: 16px; }
 .login form h2 { margin: 0; font-size: 2rem; }
@@ -123,13 +125,17 @@ input, select { font: inherit; font-weight: 400; width: 100%; min-height: 42px; 
 .settings { background: var(--sheet); border-radius: 12px; box-shadow: var(--shadow); padding: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 .settings button { align-self: end; justify-self: start; }
 
+@media (max-width: 960px) {
+  .login { grid-template-columns: 1fr; }
+  .login .intro { min-height: min(580px, 268px + 52vw); padding: 24px; background-position: 0 min(0px, 275px - 72.8vw); }
+  .login h1 { font-size: 2.5rem; margin-top: 18px; }
+  .login form { padding: 32px 24px 96px; }
+}
+
 @media (max-width: 720px) {
   main { padding: 16px 16px 48px; }
   .topbar { padding: 10px 16px; }
-  .login { grid-template-columns: 1fr; }
-  .login .intro { min-height: 460px; padding: 24px; background-position: 40% 100%; }
-  .login h1 { margin-top: 20px; }
-  .login form { padding: 32px 24px 48px; }
+  .login form { padding-bottom: 48px; }
   .steps { grid-template-columns: 1fr; padding: 24px 16px 40px; background: var(--paper); gap: 16px; }
   .steps li { margin-top: 0; }
   .empty { grid-template-columns: 1fr; }
