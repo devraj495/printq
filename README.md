@@ -124,6 +124,8 @@ Every branch starts from `main` and holds the full project, so the app runs on a
 
 **Claude** guided the first steps (server, database, login and shops). It then wrote most of the code for orders, live updates, payment, tests, the React screens and this README.
 
+The photos in `client/public/images/` were made with Google Gemini, from prompts written with Claude.
+
 ## Limitations
 
 - A stolen login works for up to 2 hours, even after logout.
