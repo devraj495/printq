@@ -1,7 +1,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
-const { start, stop, call, makeShop, loginAs, placeOrder, openFile, fakes } = require("./setup");
+const { start, stop, call, makeShop, loginAs, placeOrder, openFile, openText, fakes } = require("./setup");
 const Shop = require("../models/Shop");
 const Order = require("../models/Order");
 const { cancelUnpaidOrders } = require("../services/orderStatus");
@@ -172,6 +172,66 @@ test("online payment: only a real signature sends the order to the shop", async 
   assert.equal((await Shop.findById(shop._id)).activeOrders, 0);
   assert.equal((await pay(second.id, "pay_2", sign("pay_2"))).status, 409);
   assert.deepEqual(fakes.refunds, ["pay_1", "pay_2"]);
+});
+
+test("binding, lamination and A3 are added to the price, and must be offered", async () => {
+  const shop = await makeShop({ spiralPrice: 40, laminationPrice: 10, a3ColourPrice: 20, a3BwPrice: 0 });
+  const student = await loginAs("student");
+  const price = async (fields) => (await placeOrder(student, shop._id, { pages: 5, copies: 2, ...fields })).body.price;
+  assert.equal(await price({ finishing: "spiral" }), 100); // 5 x 2 x 2 + 40 x 2
+  assert.equal(await price({ finishing: "lamination" }), 120); // 5 x 2 x 2 + 10 x 10
+  assert.equal(await price({ paperSize: "A3", colour: true }), 200); // 5 x 2 x 20
+  assert.equal((await placeOrder(student, shop._id, { paperSize: "A3" })).status, 400); // price 0 = not offered
+});
+
+test("sales count only paid orders of this shop, on the right day", async () => {
+  const shop = await makeShop();
+  const student = await loginAs("student");
+  const keeper = await loginAs("shopkeeper", shop._id);
+  const ids = [];
+  for (const pages of [5, 10, 3]) ids.push((await placeOrder(student, shop._id, { pages })).body.id);
+  for (const id of ids.slice(0, 2)) for (const s of ["Printing", "Ready", "Collected"]) await setStatus(keeper, id, s);
+  await setStatus(keeper, ids[2], "Rejected", "No paper");
+  // 00:30 in India is still the day before in UTC
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  await Order.updateOne({ _id: ids[1] }, { paidAt: new Date(`${today}T00:30:00+05:30`) });
+
+  const { body } = await call("GET", "/shops/mine/sales?range=7", { cookie: keeper });
+  assert.deepEqual(body.today, { sales: 30, orders: 2, pages: 15 });
+  assert.equal(body.series.length, 7);
+  assert.deepEqual(body.series.at(-1), { key: today, sales: 30, orders: 2, pages: 15 });
+  assert.equal(body.breakdown[0].amount, 30);
+  assert.equal((await call("GET", "/shops/mine/sales?range=12m", { cookie: keeper })).body.series.length, 12);
+
+  const other = await loginAs("shopkeeper", (await makeShop())._id);
+  assert.equal((await call("GET", "/shops/mine/sales", { cookie: other })).body.totals.sales, 0);
+  assert.equal((await call("GET", "/shops/mine/sales", { cookie: student })).status, 403);
+
+  const summary = (await call("GET", "/orders/my/summary", { cookie: student })).body;
+  assert.deepEqual([summary.orders, summary.collected, summary.pages, summary.spent], [3, 2, 15, 30]);
+  const mine = (await call("GET", "/orders/my", { cookie: student })).body.find((o) => o._id === ids[0]);
+  assert.deepEqual(mine.history.map((h) => h.status), ["Pending", "Printing", "Ready", "Collected"]);
+});
+
+test("the sales file cannot run a formula in Excel", async () => {
+  const shop = await makeShop();
+  const student = await loginAs("student");
+  const keeper = await loginAs("shopkeeper", shop._id);
+  await call("PATCH", "/auth/me", { cookie: student, body: { name: "=HYPERLINK(1)" } });
+  const { id } = (await placeOrder(student, shop._id)).body;
+  for (const s of ["Printing", "Ready", "Collected"]) await setStatus(keeper, id, s);
+  const csv = await openText(keeper, "/shops/mine/sales.csv?range=7");
+  assert.match(csv, /"'=HYPERLINK\(1\)"/);
+});
+
+test("profile and password", async () => {
+  const student = await loginAs("student");
+  assert.equal((await call("PATCH", "/auth/me", { cookie: student, body: { name: "Asha", role: "admin" } })).body.role, "student");
+  const change = (current, next) => call("POST", "/auth/password", { cookie: student, body: { current, next } });
+  assert.equal((await change("wrong", "newpass123")).status, 400);
+  assert.equal((await change("test12345", "newpass123")).status, 200);
+  const shops = (await call("GET", "/shops")).body; // public, without internal fields
+  assert.equal(shops[0].lastToken, undefined);
 });
 
 test("errors are JSON and show no file paths", async () => {

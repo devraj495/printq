@@ -86,5 +86,6 @@ async function placeOrder(cookie, shopId, { pages = 1, file, ...fields } = {}) {
 }
 
 const openFile = (cookie, id) => fetch(`${base}/orders/${id}/file`, { headers: { cookie } });
+const openText = async (cookie, path) => (await fetch(base + path, { headers: { cookie } })).text();
 
-module.exports = { start, stop, openFile, call, makeShop, loginAs, placeOrder, fakes };
+module.exports = { start, stop, openFile, openText, call, makeShop, loginAs, placeOrder, fakes };

@@ -130,11 +130,12 @@ async function mySummary(req, res) {
   const collected = orders.filter((o) => o.status === "Collected");
   const paid = orders.filter((o) => o.paymentStatus === "paid");
 
-  // the last 6 months, with 0 for a month without spending
-  const now = new Date();
+  // the last 6 months in Indian time, with 0 for a month without spending
+  const inIndia = (date) => new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  const now = inIndia(new Date());
   const months = Array.from({ length: 6 }, (_, i) => {
-    const key = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 5 + i, 1)).toISOString().slice(0, 7);
-    const inMonth = paid.filter((o) => (o.paidAt || o.updatedAt).toISOString().slice(0, 7) === key);
+    const key = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)).toISOString().slice(0, 7);
+    const inMonth = paid.filter((o) => inIndia(o.paidAt || o.updatedAt).toISOString().slice(0, 7) === key);
     return { key, amount: inMonth.reduce((sum, o) => sum + o.price, 0) };
   });
 
