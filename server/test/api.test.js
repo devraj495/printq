@@ -224,6 +224,7 @@ test("online payment: only a real signature sends the order to the shop", async 
   await cancelUnpaidOrders();
   assert.equal((await Shop.findById(shop._id)).activeOrders, 0);
   assert.equal((await pay(second.id, "pay_2", sign("pay_2"))).status, 409);
+  assert.equal((await pay(second.id, "pay_2", sign("pay_2"))).status, 409); // sent again: still not "success"
   assert.deepEqual(fakes.refunds, ["pay_1", "pay_2"]);
 });
 
