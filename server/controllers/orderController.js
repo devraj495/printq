@@ -8,7 +8,23 @@ const payment = require("../services/payment");
 const { isOffered, calculatePrice } = require("../services/price");
 const { changeStatus, refundOrder, inQueue } = require("../services/orderStatus");
 
+// Students whose order is being saved right now. One at a time, because many orders
+// sent together would all be counted before any is saved, and pass the limit of 3.
+const placing = new Set();
+
 async function createOrder(req, res) {
+  if (placing.has(req.user.id)) {
+    return res.status(409).json({ message: "Your last order is still being sent. Please wait." });
+  }
+  placing.add(req.user.id);
+  try {
+    await placeOrder(req, res);
+  } finally {
+    placing.delete(req.user.id); // also runs after an error
+  }
+}
+
+async function placeOrder(req, res) {
   const { shopId, sides = "single", paperSize = "A4", finishing = "none", note = "" } = req.body || {};
   const copies = Number(req.body?.copies);
   const colour = req.body?.colour === "true";

@@ -303,6 +303,53 @@ test("Hindi file names stay readable", async () => {
   assert.equal((await call("GET", "/orders/my", { cookie: student })).body[0].fileName, "नोट्स.pdf");
 });
 
+test("common attacks fail", async () => {
+  const shop = await makeShop();
+  const owner = await loginAs("shopkeeper", shop._id);
+  const student = await loginAs("student");
+  const other = await loginAs("student");
+
+  // file upload: only a real PDF is accepted, whatever its name says
+  for (const fileName of ["selfie.jpg.php", "notes.pdf"]) {
+    const file = Buffer.from("<?php system($_GET['c']); ?>");
+    assert.equal((await placeOrder(student, shop._id, { file, fileName })).status, 400);
+  }
+  // order -1 item, or choose your own price, status and payment
+  assert.equal((await placeOrder(student, shop._id, { copies: -1 })).status, 400);
+  const order = (await placeOrder(student, shop._id, { price: 1, status: "Ready", paymentStatus: "paid" })).body;
+  assert.equal(order.price, 2);
+  assert.equal(order.status, "Pending");
+  assert.notEqual((await Order.findById(order.id)).paymentStatus, "paid");
+
+  // changing the ID in the address, and opening admin routes directly
+  assert.equal((await openFile(other, order.id)).status, 403);
+  assert.ok((await call("PATCH", `/orders/${order.id}/cancel`, { cookie: other })).status >= 403);
+  assert.ok((await setStatus(student, order.id, "Ready")).status >= 403);
+  for (const cookie of ["", student, owner]) {
+    assert.ok([401, 403].includes((await call("POST", "/admin/shops", { cookie, body: {} })).status));
+  }
+  // a login made with "alg: none" and no signature
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const fake = `token=${part({ alg: "none", typ: "JWT" })}.${part({ id: order.id, role: "admin" })}.`;
+  assert.equal((await call("GET", "/auth/me", { cookie: fake })).status, 401);
+
+  // guessing a password: the 11th try is blocked
+  const tries = [];
+  for (let i = 0; i < 11; i++) {
+    tries.push((await call("POST", "/auth/login", { body: { email: "victim@example.com", password: `guess${i}` } })).status);
+  }
+  assert.deepEqual([tries[9], tries[10]], [401, 429]);
+});
+
+test("sending many orders at once cannot pass the limit of 3", async () => {
+  const shop = await makeShop();
+  const student = await loginAs("student");
+  const replies = await Promise.all(Array.from({ length: 8 }, () => placeOrder(student, shop._id)));
+  const placed = replies.filter((r) => r.status === 201).length;
+  assert.ok(placed >= 1 && placed <= 3, `${placed} orders were placed`);
+  assert.equal((await Shop.findById(shop._id)).activeOrders, placed);
+});
+
 test("errors are JSON and show no file paths", async () => {
   const student = await loginAs("student");
   assert.equal((await call("PATCH", "/auth/me", { cookie: student, body: { name: "x".repeat(200000) } })).status, 413);

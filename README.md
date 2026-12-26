@@ -53,7 +53,7 @@ These come from the seed script. Change them before any real use.
 
 Run `npm test`. The first run downloads a small test database. The tests never use your real database, Cloudinary or Razorpay.
 
-There are 20 tests. They cover prices, sales reports, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
+There are 22 tests. They cover common attacks, prices, sales reports, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
 
 ## How it works
 
@@ -122,7 +122,8 @@ Every branch starts from `main` and holds the full project, so the app runs on a
 3. **An order accepted 1.5 copies.** The model did not check for whole numbers. It does now.
 4. **The PDF tab stayed empty after clicking Print.** Testing each link showed that Cloudinary's download link took over 12 seconds, while its signed delivery link took 1 to 2. The backend now uses the signed link and sends the PDF itself.
 5. **A student could get a print and a refund.** If the same payment confirmation arrived twice at once, the second one refunded a good order. The server now looks at the order again before refunding.
-6. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
+6. **8 orders sent at once passed the limit of 3.** All of them were counted before any was saved. A student can now send only one order at a time.
+7. **Only one shop was possible in each block.** The unique rule moved from the block to a shop code.
 
 ## Use of AI tools
 
@@ -145,6 +146,7 @@ The photos in `client/public/images/` were made with Google Gemini, from prompts
 - Checking that a file is a PDF does not prove that it is safe.
 - If a student pays but closes the browser before it reports back, the order is not confirmed. A Razorpay webhook would fix this.
 - A failed refund is saved as "refund pending" and must be completed in Razorpay.
+- The limit of one order at a time is kept in memory, so it works with one server.
 - Live updates work with one server. More servers would need a shared Socket.io adapter.
 
 ## Future scope
