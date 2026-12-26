@@ -18,7 +18,7 @@ const messages = {
 
 export default function Student() {
   const [shops, setShops] = useState(null);
-  const [orders, setOrders] = useState([]);
+  const [orders, setOrders] = useState(null); // null = still loading
   const [chosen, setChosen] = useState(null); // the shop whose form is open
   const [error, setError] = useState("");
   const [news, setNews] = useState("");
@@ -72,8 +72,8 @@ export default function Student() {
     if (order.status === "Awaiting payment") pay(order.id);
   }
 
-  const active = orders.filter((o) => current.includes(o.status));
-  const old = orders.filter((o) => !current.includes(o.status));
+  const active = (orders || []).filter((o) => current.includes(o.status));
+  const old = (orders || []).filter((o) => !current.includes(o.status));
 
   return (
     <>
@@ -109,6 +109,16 @@ export default function Student() {
                 )}
               </article>
             ))}
+          </div>
+        </section>
+      )}
+
+      {orders?.length === 0 && (
+        <section className="empty">
+          <img src="/images/empty.jpg" alt="" width="900" height="675" />
+          <div>
+            <h1>No orders yet</h1>
+            <p>Choose a shop below and send your first PDF. Your token will appear here.</p>
           </div>
         </section>
       )}
