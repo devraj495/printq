@@ -1,10 +1,9 @@
 const Order = require("../models/Order");
+const { ZONE, inIndia } = require("./time");
 
-// Days start at midnight in India, not in the server's own time zone.
-const ZONE = "+05:30";
 const DAY = 24 * 60 * 60 * 1000;
 
-const dayKey = (time) => new Date(time + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10); // "2026-12-26"
+const dayKey = (time) => inIndia(time).toISOString().slice(0, 10); // "2026-12-26"
 const midnight = (key) => new Date(`${key}T00:00:00${ZONE}`);
 
 // "7" and "30" are days, "12m" is the last 12 months. Returns every day or month

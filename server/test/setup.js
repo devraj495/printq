@@ -17,7 +17,7 @@ const Shop = require("../models/Shop");
 const Order = require("../models/Order");
 
 const realFetch = global.fetch;
-const fakes = { uploadFails: false, storageFails: false, deleted: [], refunds: [] };
+const fakes = { uploadFails: false, storageFails: false, refundFails: false, deleted: [], refunds: [] };
 
 cloudinary.uploader.upload_stream = (options, done) => {
   const stream = new Writable({ write: (chunk, encoding, next) => next() });
@@ -32,7 +32,10 @@ global.fetch = (url, options) => {
   return Promise.resolve(fakes.storageFails ? new Response("", { status: 401 }) : new Response("%PDF-test"));
 };
 payment.startPayment = async () => "order_test";
-payment.refund = async (paymentId) => fakes.refunds.push(paymentId);
+payment.refund = async (paymentId) => {
+  if (fakes.refundFails) throw new Error("refund failed");
+  fakes.refunds.push(paymentId);
+};
 
 let mongo, server, base;
 

@@ -5,6 +5,7 @@ const Shop = require("../models/Shop");
 const { savePdf, deletePdf, readPdf } = require("../services/fileStorage");
 const { sendNewOrder, sendShopChanged } = require("../services/live");
 const payment = require("../services/payment");
+const { inIndia } = require("../services/time");
 const { isOffered, calculatePrice } = require("../services/price");
 const { changeStatus, refundOrder, inQueue } = require("../services/orderStatus");
 
@@ -152,7 +153,6 @@ async function mySummary(req, res) {
   const paid = orders.filter((o) => o.paymentStatus === "paid");
 
   // the last 6 months in Indian time, with 0 for a month without spending
-  const inIndia = (date) => new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
   const now = inIndia(new Date());
   const months = Array.from({ length: 6 }, (_, i) => {
     const key = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)).toISOString().slice(0, 7);

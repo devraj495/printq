@@ -53,7 +53,9 @@ These come from the seed script. Change them before any real use.
 
 Run `npm test`. The first run downloads a small test database. The tests never use your real database, Cloudinary or Razorpay.
 
-There are 22 tests. They cover common attacks, prices, sales reports, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
+There are 23 tests. They cover common attacks, failed refunds, the shop's order list, prices, sales reports, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks. There are no automated frontend tests yet.
+
+To check the code for mistakes such as unused variables, run `npm install` once in the main folder, then `npm run lint`.
 
 ## How it works
 

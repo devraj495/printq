@@ -18,7 +18,7 @@ export default function AllOrders() {
       (err) => !old && setError(err.message)
     );
     return () => { old = true; };
-  }, [filter, queue]); // "queue" changes after every live update
+  }, [filter, queue, setError]); // "queue" changes after every live update
 
   return (
     <section>
