@@ -9,8 +9,10 @@ const shopSchema = new mongoose.Schema(
     orderLimit: { type: Number, default: 20, min: 1, validate: Number.isInteger },
     activeOrders: { type: Number, default: 0, min: 0 },
     lastToken: { type: Number, default: 0 },
-    bwPrice: { type: Number, required: true, min: 0 },
-    colourPrice: { type: Number, required: true, min: 0 },
+    removed: { type: Boolean, default: false }, // hidden, but old orders can still show its name
+    // Only the shopkeeper sets prices. 0 means "not set yet", and the shop cannot open.
+    bwPrice: { type: Number, default: 0, min: 0 },
+    colourPrice: { type: Number, default: 0, min: 0 },
     // sample prices that the shopkeeper can change; 0 means "not offered"
     a3BwPrice: { type: Number, default: 4, min: 0 },
     a3ColourPrice: { type: Number, default: 20, min: 0 },

@@ -9,7 +9,7 @@ const { isOffered, calculatePrice } = require("../services/price");
 const { changeStatus, refundOrder, inQueue } = require("../services/orderStatus");
 
 async function createOrder(req, res) {
-  const { shopId, sides = "single", paperSize = "A4", finishing = "none" } = req.body || {};
+  const { shopId, sides = "single", paperSize = "A4", finishing = "none", note = "" } = req.body || {};
   const copies = Number(req.body?.copies);
   const colour = req.body?.colour === "true";
 
@@ -26,7 +26,10 @@ async function createOrder(req, res) {
   if (!["A4", "A3"].includes(paperSize) || !["none", "spiral", "lamination"].includes(finishing)) {
     return res.status(400).json({ message: "Choose a valid paper size and finishing" });
   }
-  const chosenShop = await Shop.findById(shopId);
+  if (typeof note !== "string" || note.length > 300) {
+    return res.status(400).json({ message: "The message must be 300 characters or fewer" });
+  }
+  const chosenShop = await Shop.findOne({ _id: shopId, removed: { $ne: true } });
   if (!chosenShop) return res.status(404).json({ message: "Shop not found" });
   if (!isOffered(chosenShop, { colour, paperSize, finishing })) {
     return res.status(400).json({ message: "This shop does not offer that choice" });
@@ -51,7 +54,7 @@ async function createOrder(req, res) {
 
   // 4. check the limit and take a place in ONE database step
   const shop = await Shop.findOneAndUpdate(
-    { _id: shopId, isOpen: true, $expr: { $lt: ["$activeOrders", "$orderLimit"] } },
+    { _id: shopId, isOpen: true, removed: { $ne: true }, $expr: { $lt: ["$activeOrders", "$orderLimit"] } },
     { $inc: { activeOrders: 1, lastToken: 1 } },
     { returnDocument: "after" }
   );
@@ -82,6 +85,7 @@ async function createOrder(req, res) {
       paperSize,
       finishing,
       finishingPrice,
+      note: note.trim() || undefined,
       price,
       token,
       status,

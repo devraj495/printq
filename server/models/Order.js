@@ -21,6 +21,7 @@ const orderSchema = new mongoose.Schema(
       enum: ["Awaiting payment", "Pending", "Printing", "Ready", "Collected", "Not collected", "Cancelled", "Rejected"],
       default: "Pending",
     },
+    note: { type: String, trim: true, maxlength: 300 },   // a message from the student to the shop
     reason: { type: String, trim: true, maxlength: 200 }, // why the shop rejected it
     paymentStatus: {
       type: String,
