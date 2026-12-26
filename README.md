@@ -13,16 +13,18 @@ Each shop in PrintQ has an order limit. When the shop is full, it stops taking o
 | Student | Shopkeeper | Admin |
 |---|---|---|
 | Sign up and log in | See new orders live | Add shops |
-| See how busy each shop is | Open the PDF and print | Create shopkeeper logins |
+| See how busy each shop is, before logging in | Open the PDF and print | Create shopkeeper logins |
+| Choose A4 or A3, colour, binding or lamination | See sales by day or month, and what sold | |
 | Upload a PDF and get a price and token | Mark orders ready, collected or rejected | |
-| Get live status updates | Open or close the shop | |
-| Cancel a waiting order | Change prices and the order limit | |
+| Follow each step of an order, live | Open or close the shop | |
+| See past orders and spending | Search all orders and download sales for Excel | |
+| Cancel a waiting order, or order again | Change prices and the order limit | |
 
 Online payment with Razorpay test mode is optional. Without Razorpay keys, students pay at the counter.
 
 ## Tools
 
-React, Node.js, Express, MongoDB (Mongoose), Socket.io, Cloudinary and Razorpay.
+React (with React Router), Node.js, Express, MongoDB (Mongoose), Socket.io, Cloudinary and Razorpay.
 
 ## Run it on your computer
 
@@ -50,7 +52,7 @@ These come from the seed script. Change them before any real use.
 
 Run `npm test`. The first run downloads a small test database. The tests never use your real database, Cloudinary or Razorpay.
 
-There are 12 tests. They cover the price, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
+There are 16 tests. They cover prices, sales reports, opening PDFs, bad files, roles, status order, full shops, failed uploads and payment checks.
 
 ## How it works
 
@@ -67,6 +69,7 @@ A request goes through: route > middleware (checks) > controller > model > reply
 
 - **The server decides the price.** It counts the pages itself, because a browser can send a false number.
 - **One database update takes a queue place.** It checks the limit and adds 1 together, so two students cannot take the last place.
+- **Sales come from paid orders only.** MongoDB adds them up by day in Indian time. Refunded orders are left out.
 - **PDFs are private.** The backend checks the login and the shop, then sends the file itself. The storage link never reaches a browser.
 - **"Ready" is a manual click.** A website cannot know if the paper jammed.
 - **"Ready" frees the queue place.** Prints that nobody collects do not block the shop.
@@ -80,14 +83,18 @@ All addresses start with `/api`.
 |---|---|---|
 | POST /auth/register, /auth/login | Anyone | Sign up, log in |
 | POST /auth/logout | Anyone | Log out |
-| GET /auth/me | Logged in | Current user |
-| GET /shops | Logged in | List shops |
+| GET, PATCH /auth/me | Logged in | See or change own details |
+| POST /auth/password | Logged in | Change password |
+| GET /shops | Anyone | List shops |
 | GET, PATCH /shops/mine | Shopkeeper | See or change own shop |
+| GET /shops/mine/sales | Shopkeeper | Sales for 7 days, 30 days or 12 months |
+| GET /shops/mine/sales.csv | Shopkeeper | The same sales as a file for Excel |
 | POST /orders | Student | Upload a PDF and order |
-| GET /orders/my | Student | Own orders |
+| GET /orders/my, /orders/my/summary | Student | Own orders and totals |
 | PATCH /orders/:id/cancel | Student | Cancel an order |
 | GET, POST /orders/:id/payment | Student | Start or confirm online payment |
-| GET /orders/queue | Shopkeeper | Orders for own shop |
+| GET /orders/queue | Shopkeeper | Orders waiting now |
+| GET /orders/shop | Shopkeeper | All orders, with filter, search and pages |
 | GET /orders/:id/file | Shopkeeper | Open the PDF |
 | PATCH /orders/:id/status | Shopkeeper | Change the status |
 | POST /admin/shops | Admin | Add a shop and its login |
@@ -136,4 +143,4 @@ The photos in `client/public/images/` were made with Google Gemini, from prompts
 
 ## Future scope
 
-OTP login for shopkeepers, Word and photo files, estimated waiting time, limits for students who do not collect prints, and support for more campuses.
+Shop owner signup with admin approval, reviews, complaints, QR pickup, coupons, OTP login for shopkeepers, Word and photo files, estimated waiting time, limits for students who do not collect prints, and support for more campuses.
