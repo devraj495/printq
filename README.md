@@ -21,7 +21,7 @@ Each shop in PrintQ has an order limit. When the shop is full, it stops taking o
 | See past orders and spending | Search all orders and download sales for Excel | |
 | Cancel a waiting order, or order again | Change prices and the order limit | |
 
-Online payment with Razorpay test mode is optional. Without Razorpay keys, students pay at the counter.
+Online payment with Razorpay test mode is optional. Without Razorpay keys, students pay at the counter. Payment and refund were both tried with real test keys: choose Netbanking, any bank, then Success.
 
 ## Tools
 
@@ -147,7 +147,7 @@ The photos in `client/public/images/` were made with Google Gemini, from prompts
 - A stolen login works for up to 2 hours, even after logout or a password change.
 - Checking that a file is a PDF does not prove that it is safe.
 - If a student pays but closes the browser before it reports back, the order is not confirmed. A Razorpay webhook would fix this.
-- A failed refund is saved as "refund pending" and must be completed in Razorpay.
+- A failed refund is saved as "refund pending" and must be completed in Razorpay. This happened once in testing: a new test account refused a refund with only "invalid request sent". After a larger test payment, the next refund worked, so a low account balance was the likely cause.
 - The limit of one order at a time is kept in memory, so it works with one server.
 - Live updates work with one server. More servers would need a shared Socket.io adapter.
 
