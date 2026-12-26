@@ -166,6 +166,14 @@ async function getPayment(req, res) {
   });
 }
 
+// This payment was handled before. Say so, but never call a cancelled order a success.
+function alreadyConfirmed(res, order) {
+  if (["Cancelled", "Rejected"].includes(order.status)) {
+    return res.status(409).json({ message: "This order was cancelled. Your payment will be refunded." });
+  }
+  res.json({ id: order._id, status: order.status });
+}
+
 async function confirmPayment(req, res) {
   const { razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
   if (typeof paymentId !== "string" || typeof signature !== "string") {
@@ -177,9 +185,7 @@ async function confirmPayment(req, res) {
   if (!payment.isRealPayment(order.razorpayOrderId, paymentId, signature)) {
     return res.status(400).json({ message: "This payment could not be verified" });
   }
-  if (order.razorpayPaymentId === paymentId) {
-    return res.json({ id: order._id, status: order.status }); // already confirmed
-  }
+  if (order.razorpayPaymentId === paymentId) return alreadyConfirmed(res, order);
 
   const paid = await changeStatus(order._id, { studentId: req.user.id }, "Pending", {
     paymentStatus: "paid",
@@ -190,7 +196,7 @@ async function confirmPayment(req, res) {
     // Look again: the same confirmation may have arrived twice at once, and the other one won.
     // Refunding here would give the student a free print. (Found by CodeZero.)
     const now = await Order.findById(order._id);
-    if (now.razorpayPaymentId === paymentId) return res.json({ id: now._id, status: now.status });
+    if (now.razorpayPaymentId === paymentId) return alreadyConfirmed(res, now);
 
     // the order was really cancelled while the student was paying
     await refundOrder(order, paymentId);
