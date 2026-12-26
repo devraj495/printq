@@ -18,6 +18,7 @@ async function seed() {
   for (const data of shops) {
     // skip anything that already exists, so running this twice is safe
     const shop = (await Shop.findOne({ code: data.code })) || (await Shop.create(data));
+    if (shop.removed) await Shop.updateOne({ _id: shop._id }, { removed: false, isOpen: true }); // bring back a deleted test shop
     const email = `shop${data.code.toLowerCase()}@example.com`;
     if (!(await User.findOne({ email }))) {
       await User.create({ name: data.name, email, passwordHash, role: "shopkeeper", shopId: shop._id });

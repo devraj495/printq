@@ -72,6 +72,10 @@ export default function OrderForm({ shop, earlier, onPlaced }) {
           {shop.laminationPrice > 0 && <option value="lamination">Lamination</option>}
         </select>
       </label>
+      <label className="wide">Message to the shop (optional)
+        <textarea name="note" rows="2" maxLength={300} defaultValue={earlier?.note} placeholder="For example: staple each copy, or bind on the left side" />
+        <span className="muted">A message does not change the price. To print only some pages, upload a PDF with just those pages.</span>
+      </label>
       <p className="muted wide">
         {rate
           ? <>We count the pages. Price = pages × copies × ₹{rate}

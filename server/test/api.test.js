@@ -130,11 +130,55 @@ test("a shopkeeper can close the shop, and an admin can add one", async () => {
   assert.equal((await call("PATCH", "/shops/mine", { cookie: keeper, body: { bwPrice: -5 } })).status, 400);
 
   const admin = await loginAs("admin");
-  const body = { name: "New", block: "40", code: "40A", bwPrice: 2, colourPrice: 9, email: "n@example.com", password: "test12345" };
-  assert.equal((await call("POST", "/admin/shops", { cookie: admin, body })).status, 201);
+  const body = { name: "New", block: "40", code: "40A", bwPrice: 99, email: "n@example.com", password: "test12345" };
+  const added = await call("POST", "/admin/shops", { cookie: admin, body });
+  assert.equal(added.status, 201);
+  assert.deepEqual([added.body.bwPrice, added.body.isOpen], [0, false]); // the admin's price is ignored
+
+  // the shopkeeper must set prices before opening
+  const owner = (await call("POST", "/auth/login", { body })).cookie;
+  const change = (changes) => call("PATCH", "/shops/mine", { cookie: owner, body: changes });
+  assert.equal((await change({ isOpen: true })).status, 409);
+  assert.equal((await change({ bwPrice: 3, colourPrice: 12 })).status, 200);
+  assert.equal((await change({ isOpen: true })).status, 200);
+
   // a used email must not leave a shop behind
   assert.equal((await call("POST", "/admin/shops", { cookie: admin, body: { ...body, code: "40B", name: "B" } })).status, 409);
   assert.equal(await Shop.countDocuments({ code: "40B" }), 0);
+});
+
+test("an admin can delete a shop only when its orders are finished", async () => {
+  const shop = await makeShop();
+  const student = await loginAs("student");
+  const keeper = await loginAs("shopkeeper", shop._id);
+  const admin = await loginAs("admin");
+  const remove = (cookie) => call("DELETE", `/admin/shops/${shop._id}`, { cookie });
+  const { id } = (await placeOrder(student, shop._id)).body;
+
+  assert.equal((await remove(keeper)).status, 403);
+  assert.equal((await remove(admin)).status, 409); // Pending
+  await setStatus(keeper, id, "Printing");
+  await setStatus(keeper, id, "Ready");
+  assert.equal((await remove(admin)).status, 409); // printed, but not collected
+  await setStatus(keeper, id, "Collected");
+  assert.equal((await remove(admin)).status, 200);
+  assert.equal((await remove(admin)).status, 404);
+
+  const shops = (await call("GET", "/shops")).body;
+  assert.ok(!shops.some((s) => s._id === String(shop._id)));
+  assert.equal((await placeOrder(student, shop._id)).status, 404);
+  assert.equal((await call("GET", "/auth/me", { cookie: keeper })).status, 401); // the old login stops working
+  assert.equal((await call("PATCH", "/shops/mine", { cookie: keeper, body: { isOpen: true } })).status, 404);
+  assert.equal((await call("GET", "/orders/my", { cookie: student })).body[0].shopId.name, shop.name); // history stays
+});
+
+test("the shop sees the student's message", async () => {
+  const shop = await makeShop();
+  const student = await loginAs("student");
+  const keeper = await loginAs("shopkeeper", shop._id);
+  await placeOrder(student, shop._id, { note: "  Staple each copy  " });
+  assert.equal((await call("GET", "/orders/queue", { cookie: keeper })).body[0].note, "Staple each copy");
+  assert.equal((await placeOrder(student, shop._id, { note: "x".repeat(301) })).status, 400);
 });
 
 test("online payment: only a real signature sends the order to the shop", async (t) => {

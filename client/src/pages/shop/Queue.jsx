@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { describe, payLabel } from "../../services/format.js";
 import Status from "../../components/Status.jsx";
 import QueueBar from "../../components/Queue.jsx";
@@ -36,7 +36,8 @@ export default function Queue() {
           {shop.isOpen ? "Close shop" : "Open shop"}
         </button>
       </section>
-      {!shop.isOpen && <Notice>Your shop is closed. Students cannot send new orders.</Notice>}
+      {!shop.bwPrice && <Notice>Your shop has no prices yet. <Link to="/app/settings">Set your prices</Link>, then open the shop.</Notice>}
+      {shop.bwPrice > 0 && !shop.isOpen && <Notice>Your shop is closed. Students cannot send new orders.</Notice>}
 
       <section>
         <h2>To print ({waiting.length})</h2>
@@ -64,6 +65,7 @@ function Job({ order, setStatus, openPdf }) {
         <strong>{describe(order)}</strong>
         <span className="muted">{order.studentId?.name}, {order.fileName}</span>
       </div>
+      {order.note && <p className="note"><strong>Message:</strong> {order.note}</p>}
       <div className="jobpay">
         <strong>₹{order.price}</strong>
         <span className="muted">{payLabel(order)}</span>

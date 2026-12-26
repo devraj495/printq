@@ -104,7 +104,14 @@ button:disabled { background: #ece7df; border-color: #ece7df; color: var(--grey)
 .button { display: inline-flex; align-items: center; text-decoration: none; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 label { display: grid; gap: 5px; font-size: 0.9rem; font-weight: 600; align-content: end; }
-input, select { font: inherit; font-weight: 400; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #9c9284; border-radius: 8px; background: #fff; color: var(--ink); }
+input, select, textarea { font: inherit; font-weight: 400; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #9c9284; border-radius: 8px; background: #fff; color: var(--ink); }
+textarea { resize: vertical; }
+.danger { background: var(--bad); border-color: var(--bad); }
+.danger:hover:not(:disabled) { background: #7a1f17; }
+.confirm { grid-column: 1 / -1; background: var(--bad-pale); border-radius: 8px; padding: 14px 16px; display: grid; gap: 12px; }
+.note { background: #fdf3d3; border-radius: 6px; padding: 8px 12px; overflow-wrap: anywhere; }
+.jobs .note { grid-column: 2 / -1; grid-row: 2; }
+.jobs .actions { grid-row: 3; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 8px; }
@@ -183,7 +190,7 @@ a.token, a.code { text-decoration-thickness: 1px; }
 .shops, .jobs, .past { background: var(--sheet); border-radius: 12px; box-shadow: var(--shadow); }
 .shops > li, .jobs > li, .past > li { padding: 16px; border-top: 1px solid var(--line); }
 .shops > li:first-child, .jobs > li:first-child, .past > li:first-child { border-top: 0; }
-.shops > li { display: grid; grid-template-columns: 1fr 190px 124px; align-items: center; gap: 12px 20px; }
+.shops > li { display: grid; grid-template-columns: 1fr 190px minmax(124px, auto); align-items: center; gap: 12px 20px; }
 .shops .off .shopname, .shops .off .queue { opacity: 0.65; }
 .shopname { display: flex; gap: 14px; align-items: center; }
 .shopname .code { font-size: 1.15rem; min-width: 3.2ch; }
@@ -257,6 +264,8 @@ a.token, a.code { text-decoration-thickness: 1px; }
   .jobs .status { justify-self: end; }
   .jobpay { order: 3; grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
   .actions, .reject { grid-column: 1 / -1; order: 4; }
+  .jobs .note { grid-column: 1 / -1; grid-row: auto; order: 2; }
+  .jobs .actions { grid-row: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

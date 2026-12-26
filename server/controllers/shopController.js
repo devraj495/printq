@@ -5,13 +5,13 @@ const { getSales, getSalesCsv } = require("../services/sales");
 
 async function listShops(req, res) {
   // anyone can call this, so internal fields are left out
-  const shops = await Shop.find().select("-lastToken -createdAt -updatedAt -__v").sort({ code: 1 });
+  const shops = await Shop.find({ removed: { $ne: true } }).select("-removed -lastToken -createdAt -updatedAt -__v").sort({ code: 1 });
   res.json(shops);
 }
 
 // the shopkeeper's own shop
 async function myShop(req, res) {
-  const shop = await Shop.findById(req.user.shopId);
+  const shop = await Shop.findOne({ _id: req.user.shopId, removed: { $ne: true } });
   if (!shop) return res.status(404).json({ message: "Shop not found" });
   res.json(shop);
 }
@@ -51,7 +51,16 @@ async function updateMyShop(req, res) {
     changes[field] = body[field].trim();
   }
 
-  const shop = await Shop.findByIdAndUpdate(req.user.shopId, { $set: changes }, { returnDocument: "after" });
+  const mine = { _id: req.user.shopId, removed: { $ne: true } };
+  if (changes.isOpen) {
+    const now = await Shop.findOne(mine);
+    if (!now) return res.status(404).json({ message: "Shop not found" });
+    if (!(changes.bwPrice ?? now.bwPrice) || !(changes.colourPrice ?? now.colourPrice)) {
+      return res.status(409).json({ message: "Set your printing prices before you open the shop" });
+    }
+  }
+
+  const shop = await Shop.findOneAndUpdate(mine, { $set: changes }, { returnDocument: "after" });
   if (!shop) return res.status(404).json({ message: "Shop not found" });
   sendShopChanged();
   res.json(shop);

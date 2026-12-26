@@ -35,7 +35,7 @@ export default function StudentApp({ user, setUser, logout }) {
   async function load() {
     try {
       const [newShops, newOrders] = await Promise.all([api("/shops"), api("/orders/my")]);
-      setShops(newShops);
+      setShops(newShops.filter((shop) => shop.bwPrice > 0)); // a new shop is hidden until it has prices
       setOrders(newOrders);
     } catch (err) {
       setError(err.message);
