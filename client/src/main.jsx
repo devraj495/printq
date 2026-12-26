@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/archivo";
+import "@fontsource-variable/newsreader";
 import "@fontsource/spline-sans-mono/500.css";
 import "./styles.css";
 import App from "./App.jsx";
