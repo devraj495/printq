@@ -21,7 +21,7 @@ const questions = [
 export default function Landing({ user }) {
   const [shops, setShops] = useState(null);
   const [error, setError] = useState("");
-  useEffect(() => { api("/shops").then(setShops, (err) => setError(err.message)); }, []);
+  useEffect(() => { api("/shops").then((all) => setShops(all.filter((s) => s.bwPrice > 0)), (err) => setError(err.message)); }, []);
   const start = user ? "/app" : "/login?new=1";
 
   return (

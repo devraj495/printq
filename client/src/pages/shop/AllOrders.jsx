@@ -39,7 +39,7 @@ export default function AllOrders() {
           <li key={o._id}>
             <span className="code">{o.token}</span>
             <span>{o.studentId?.name}<br /><span className="muted">{time(o.createdAt)}</span></span>
-            <span className="muted">{describe(o)}{o.reason && `. Reason: ${o.reason}`}</span>
+            <span className="muted">{describe(o)}{o.note && `. Message: ${o.note}`}{o.reason && `. Reason: ${o.reason}`}</span>
             <span>{rupees(o.price)}<br /><span className="muted">{payLabel(o)}</span></span>
             <Status value={o.status} />
           </li>

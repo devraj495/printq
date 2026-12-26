@@ -13,6 +13,7 @@ export default function OrderSlip({ order: o }) {
       <p className="where">{o.shopId.name}, Block {o.shopId.block}</p>
       <p className="file">{o.fileName}</p>
       <p>{describe(o)}</p>
+      {o.note && <p className="note"><strong>Your message:</strong> {o.note}</p>}
       {o.status === "Pending" && <p className="ahead">{o.ahead === 0 ? "You are next." : `${o.ahead} before you.`}</p>}
       <div className="row"><strong>{rupees(o.price)}</strong><span className="muted">{payLabel(o)}</span></div>
       {(o.status === "Awaiting payment" || o.status === "Pending") && (
