@@ -1,45 +1,13 @@
 import { useState } from "react";
-import { api } from "../services/api.js";
-import { useLive } from "../services/useLive.js";
-import Notice from "../components/Notice.jsx";
-import Status from "../components/Status.jsx";
-import Queue from "../components/Queue.jsx";
+import { useOutletContext } from "react-router-dom";
+import { describe, payLabel } from "../../services/format.js";
+import Status from "../../components/Status.jsx";
+import QueueBar from "../../components/Queue.jsx";
+import Notice from "../../components/Notice.jsx";
+import { api } from "../../services/api.js";
 
-export default function Shopkeeper() {
-  const [shop, setShop] = useState(null);
-  const [orders, setOrders] = useState([]);
-  const [error, setError] = useState("");
-  const [news, setNews] = useState("");
-
-  async function load() {
-    try {
-      const [newShop, newOrders] = await Promise.all([api("/shops/mine"), api("/orders/queue")]);
-      setShop(newShop);
-      setOrders(newOrders);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  const online = useLive(
-    {
-      "order:new": ({ token }) => { setNews(`New order ${token}`); load(); },
-      "order:status": load,
-      "shop:changed": load,
-    },
-    load
-  );
-
-  // runs one action, shows any error, then loads the newest data
-  async function run(action) {
-    setError("");
-    try {
-      await action();
-    } catch (err) {
-      setError(err.message);
-    }
-    load();
-  }
+export default function Queue() {
+  const { shop, orders, run } = useOutletContext();
 
   const setStatus = (order, status, reason) =>
     run(() => api(`/orders/${order._id}/status`, { method: "PATCH", body: { status, reason } }));
@@ -49,34 +17,18 @@ export default function Shopkeeper() {
     if (order.status === "Pending") setStatus(order, "Printing");
   }
 
-  function saveSettings(event) {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    const body = Object.fromEntries([...form].map(([key, value]) => [key, Number(value)]));
-    run(async () => {
-      await api("/shops/mine", { method: "PATCH", body });
-      setNews("Settings saved.");
-    });
-  }
-
-  if (!shop) return error ? <Notice>{error}</Notice> : <p className="muted">Loading your shop…</p>;
-
   const waiting = orders.filter((o) => o.status !== "Ready");
   const ready = orders.filter((o) => o.status === "Ready");
   const props = { setStatus, openPdf };
 
   return (
     <>
-      {!online && <Notice>You are offline. Reconnecting…</Notice>}
-      <Notice onClose={() => setError("")}>{error}</Notice>
-      <Notice type="good" onClose={() => setNews("")}>{news}</Notice>
-
       <section className="shophead">
         <div>
           <h1>{shop.name}</h1>
           <p className="muted">Shop {shop.code}, Block {shop.block}</p>
         </div>
-        <Queue shop={shop} />
+        <QueueBar shop={shop} />
         <button
           className={shop.isOpen ? "quiet" : ""}
           onClick={() => run(() => api("/shops/mine", { method: "PATCH", body: { isOpen: !shop.isOpen } }))}
@@ -97,17 +49,6 @@ export default function Shopkeeper() {
         {ready.length === 0 && <p className="muted">No prints are waiting to be collected.</p>}
         <ul className="jobs">{ready.map((o) => <Job key={o._id} order={o} {...props} />)}</ul>
       </section>
-
-      <section>
-        <h2>Settings</h2>
-        {/* the key makes the form show new values after they are saved */}
-        <form className="settings" key={`${shop.bwPrice}-${shop.colourPrice}-${shop.orderLimit}`} onSubmit={saveSettings}>
-          <label>Black and white, ₹ per page<input name="bwPrice" type="number" min="1" max="1000" defaultValue={shop.bwPrice} required /></label>
-          <label>Colour, ₹ per page<input name="colourPrice" type="number" min="1" max="1000" defaultValue={shop.colourPrice} required /></label>
-          <label>Most orders in the queue<input name="orderLimit" type="number" min="1" max="200" defaultValue={shop.orderLimit} required /></label>
-          <button>Save settings</button>
-        </form>
-      </section>
     </>
   );
 }
@@ -120,13 +61,12 @@ function Job({ order, setStatus, openPdf }) {
     <li>
       <span className="token">{order.token}</span>
       <div className="jobinfo">
-        <strong>{order.pages} {order.pages === 1 ? "page" : "pages"} × {order.copies}</strong>
-        <span>{order.colour ? "Colour" : "Black and white"}, {order.sides}-sided</span>
+        <strong>{describe(order)}</strong>
         <span className="muted">{order.studentId?.name}, {order.fileName}</span>
       </div>
       <div className="jobpay">
         <strong>₹{order.price}</strong>
-        <span className="muted">{paid ? "Paid online" : "Collect cash"}</span>
+        <span className="muted">{payLabel(order)}</span>
       </div>
       <Status value={order.status} />
 

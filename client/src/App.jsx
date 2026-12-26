@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./services/api.js";
+import Landing from "./pages/Landing.jsx";
 import Login from "./pages/Login.jsx";
-import Student from "./pages/Student.jsx";
-import Shopkeeper from "./pages/Shopkeeper.jsx";
-import Admin from "./pages/Admin.jsx";
+import StudentApp from "./pages/student/StudentApp.jsx";
+import ShopApp from "./pages/shop/ShopApp.jsx";
+import AdminApp from "./pages/AdminApp.jsx";
 
-const screens = { student: Student, shopkeeper: Shopkeeper, admin: Admin };
+const apps = { student: StudentApp, shopkeeper: ShopApp, admin: AdminApp };
 
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = still checking, null = logged out
@@ -23,20 +25,17 @@ export default function App() {
   }
 
   if (user === undefined) return <p className="loading">Opening PrintQ…</p>;
-  if (user === null) return <Login onLogin={setUser} />;
 
-  // The backend checks the role again on every request. This only picks a screen.
-  const Screen = screens[user.role];
+  // The backend checks the role again on every request. This only picks the screens.
+  const RoleApp = user && apps[user.role];
   return (
-    <>
-      <header className="topbar">
-        <span className="logo">PrintQ</span>
-        <span className="who">{user.name}</span>
-        <button className="quiet" onClick={logout}>Log out</button>
-      </header>
-      <main>
-        <Screen user={user} />
-      </main>
-    </>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Landing user={user} />} />
+        <Route path="/login" element={user ? <Navigate to="/app" replace /> : <Login onLogin={setUser} />} />
+        <Route path="/app/*" element={user ? <RoleApp user={user} setUser={setUser} logout={logout} /> : <Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }

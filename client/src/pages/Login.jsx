@@ -1,15 +1,11 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../services/api.js";
 import Notice from "../components/Notice.jsx";
 
-const steps = [
-  { image: "step-upload", title: "Send your PDF", text: "Choose a shop, copies and colour. We count the pages." },
-  { image: "step-token", title: "Get a token", text: "See your place in the queue, live on your phone." },
-  { image: "step-collect", title: "Collect your print", text: "Go to the shop when your order says Ready." },
-];
-
 export default function Login({ onLogin }) {
-  const [isNew, setIsNew] = useState(false);
+  const [params] = useSearchParams();
+  const [isNew, setIsNew] = useState(params.has("new")); // /login?new=1 opens the sign-up form
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -30,7 +26,7 @@ export default function Login({ onLogin }) {
   return (
     <div className="login">
       <section className="intro">
-        <span className="logo">PrintQ</span>
+        <Link to="/" className="logo">PrintQ</Link>
         <h1>Skip the print shop line</h1>
         <p>Send your PDF, get a token, and go only when your print is ready.</p>
       </section>
@@ -52,16 +48,6 @@ export default function Login({ onLogin }) {
           {isNew ? "I already have an account" : "I'm a new student"}
         </button>
       </form>
-
-      <ol className="steps">
-        {steps.map((step) => (
-          <li key={step.image}>
-            <img src={`/images/${step.image}.jpg`} alt="" width="900" height="675" />
-            <h2>{step.title}</h2>
-            <p>{step.text}</p>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
