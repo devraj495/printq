@@ -19,7 +19,7 @@ export default function Sales() {
       (err) => !old && setError(err.message)
     );
     return () => { old = true; };
-  }, [range, orders]);
+  }, [range, orders, setError]);
 
   if (!data) return <p className="muted">Working out your sales…</p>;
   const { today, totals, previous, series, breakdown, outcomes } = data;

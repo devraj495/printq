@@ -13,7 +13,7 @@ export default function Overview() {
   const [summary, setSummary] = useState(null);
 
   // "orders" changes after every live update, so the numbers stay correct
-  useEffect(() => { api("/orders/my/summary").then(setSummary, (err) => setError(err.message)); }, [orders]);
+  useEffect(() => { api("/orders/my/summary").then(setSummary, (err) => setError(err.message)); }, [orders, setError]);
 
   const active = orders.filter((o) => current.includes(o.status));
   const hour = new Date().getHours();
