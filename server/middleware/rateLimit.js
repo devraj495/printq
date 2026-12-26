@@ -15,6 +15,9 @@ const loginLimit = rateLimit({
 
 const registerLimit = rateLimit({ windowMs: minutes(60), limit: 100, message });
 
+// stops someone with a stolen login from guessing the password
+const passwordLimit = rateLimit({ windowMs: minutes(15), limit: 10, keyGenerator: (req) => req.user.id, message });
+
 // each student can try 30 uploads in 15 minutes
 const uploadLimit = rateLimit({
   windowMs: minutes(15),
@@ -23,4 +26,4 @@ const uploadLimit = rateLimit({
   message,
 });
 
-module.exports = { loginLimit, registerLimit, uploadLimit };
+module.exports = { loginLimit, registerLimit, passwordLimit, uploadLimit };

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api.js";
-import Notice from "../components/Notice.jsx";
+import Shell from "../components/Shell.jsx";
+import { OpenBadge } from "./Landing.jsx";
 import Queue from "../components/Queue.jsx";
 
-export default function Admin() {
+export default function AdminApp({ user, logout }) {
   const [shops, setShops] = useState([]);
   const [error, setError] = useState("");
   const [news, setNews] = useState("");
@@ -30,12 +31,11 @@ export default function Admin() {
   }
 
   return (
-    <>
-      <Notice onClose={() => setError("")}>{error}</Notice>
-      <Notice type="good" onClose={() => setNews("")}>{news}</Notice>
+    <Shell user={user} logout={logout} links={[["/app", "Shops"]]} error={error} news={news}
+      onCloseError={() => setError("")} onCloseNews={() => setNews("")}>
 
       <section>
-        <h2>Shops ({shops.length})</h2>
+        <h1>Shops ({shops.length})</h1>
         <ul className="shops">
           {shops.map((shop) => (
             <li key={shop._id}>
@@ -44,7 +44,7 @@ export default function Admin() {
                 <div><h3>{shop.name}</h3><p className="muted">Block {shop.block}</p></div>
               </div>
               <Queue shop={shop} />
-              <span className="muted">{shop.isOpen ? "Open" : "Closed"}</span>
+              <OpenBadge shop={shop} />
             </li>
           ))}
         </ul>
@@ -63,6 +63,6 @@ export default function Admin() {
           <button>Add shop</button>
         </form>
       </section>
-    </>
+    </Shell>
   );
 }

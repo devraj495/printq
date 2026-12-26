@@ -5,10 +5,11 @@ const Shop = require("../models/Shop");
 const { savePdf, deletePdf, readPdf } = require("../services/fileStorage");
 const { sendNewOrder, sendShopChanged } = require("../services/live");
 const payment = require("../services/payment");
+const { isOffered, calculatePrice } = require("../services/price");
 const { changeStatus, refundOrder, inQueue } = require("../services/orderStatus");
 
 async function createOrder(req, res) {
-  const { shopId, sides = "single" } = req.body || {};
+  const { shopId, sides = "single", paperSize = "A4", finishing = "none" } = req.body || {};
   const copies = Number(req.body?.copies);
   const colour = req.body?.colour === "true";
 
@@ -21,6 +22,14 @@ async function createOrder(req, res) {
   }
   if (!["single", "double"].includes(sides) || !mongoose.isObjectIdOrHexString(shopId)) {
     return res.status(400).json({ message: "Choose a valid shop and print side" });
+  }
+  if (!["A4", "A3"].includes(paperSize) || !["none", "spiral", "lamination"].includes(finishing)) {
+    return res.status(400).json({ message: "Choose a valid paper size and finishing" });
+  }
+  const chosenShop = await Shop.findById(shopId);
+  if (!chosenShop) return res.status(404).json({ message: "Shop not found" });
+  if (!isOffered(chosenShop, { colour, paperSize, finishing })) {
+    return res.status(400).json({ message: "This shop does not offer that choice" });
   }
 
   // 2. count the pages ourselves
@@ -54,10 +63,12 @@ async function createOrder(req, res) {
   let fileId;
   try {
     fileId = await savePdf(req.file.buffer);
-    const price = pages * copies * (colour ? shop.colourPrice : shop.bwPrice);
+    const { price, finishingPrice } = calculatePrice(shop, { pages, copies, colour, paperSize, finishing });
     const token = `${shop.code}-${String(shop.lastToken).padStart(3, "0")}`;
     const online = payment.isOnline();
     const razorpayOrderId = online ? await payment.startPayment(price, token) : undefined;
+
+    const status = online ? "Awaiting payment" : "Pending";
 
     const order = await Order.create({
       studentId: req.user.id,
@@ -68,9 +79,13 @@ async function createOrder(req, res) {
       copies,
       colour,
       sides,
+      paperSize,
+      finishing,
+      finishingPrice,
       price,
       token,
-      status: online ? "Awaiting payment" : "Pending",
+      status,
+      history: [{ status, at: new Date() }],
       razorpayOrderId,
     });
     if (!online) sendNewOrder(order); // an unpaid order is not shown to the shop yet
@@ -95,7 +110,7 @@ async function myOrders(req, res) {
     .select("-fileId")
     .populate("shopId", "name block code")
     .sort({ createdAt: -1 })
-    .limit(50)
+    .limit(100)
     .lean();
 
   // for waiting orders, count how many are in front
@@ -107,6 +122,30 @@ async function myOrders(req, res) {
     });
   }
   res.json(orders);
+}
+
+// numbers for the student's overview page
+async function mySummary(req, res) {
+  const orders = await Order.find({ studentId: req.user.id }).select("status paymentStatus price pages copies paidAt updatedAt");
+  const collected = orders.filter((o) => o.status === "Collected");
+  const paid = orders.filter((o) => o.paymentStatus === "paid");
+
+  // the last 6 months in Indian time, with 0 for a month without spending
+  const inIndia = (date) => new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  const now = inIndia(new Date());
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const key = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)).toISOString().slice(0, 7);
+    const inMonth = paid.filter((o) => inIndia(o.paidAt || o.updatedAt).toISOString().slice(0, 7) === key);
+    return { key, amount: inMonth.reduce((sum, o) => sum + o.price, 0) };
+  });
+
+  res.json({
+    orders: orders.length,
+    collected: collected.length,
+    pages: collected.reduce((sum, o) => sum + o.pages * o.copies, 0),
+    spent: paid.reduce((sum, o) => sum + o.price, 0),
+    months,
+  });
 }
 
 // what the Razorpay window needs to open
@@ -139,6 +178,7 @@ async function confirmPayment(req, res) {
 
   const paid = await changeStatus(order._id, { studentId: req.user.id }, "Pending", {
     paymentStatus: "paid",
+    paidAt: new Date(),
     razorpayPaymentId: paymentId,
   });
   if (!paid) {
@@ -167,6 +207,29 @@ async function shopQueue(req, res) {
     .populate("studentId", "name")
     .sort({ createdAt: 1 });
   res.json(orders);
+}
+
+// every order of this shop, 20 at a time, with a filter and a token search
+async function shopOrders(req, res) {
+  const { status, search } = req.query;
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const filter = { shopId: req.user.shopId, status: { $ne: "Awaiting payment" } };
+  if (typeof status === "string" && status && status !== "Awaiting payment") filter.status = status;
+  if (typeof search === "string" && search.trim()) {
+    const safe = search.trim().slice(0, 20).replace(/[^a-z0-9-]/gi, ""); // no special search symbols
+    filter.token = new RegExp(safe, "i");
+  }
+
+  const [orders, total] = await Promise.all([
+    Order.find(filter)
+      .select("-fileId")
+      .populate("studentId", "name")
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * 20)
+      .limit(20),
+    Order.countDocuments(filter),
+  ]);
+  res.json({ orders, total, page, pages: Math.max(1, Math.ceil(total / 20)) });
 }
 
 async function getFile(req, res) {
@@ -219,10 +282,12 @@ async function updateStatus(req, res) {
 module.exports = {
   createOrder,
   myOrders,
+  mySummary,
   getPayment,
   confirmPayment,
   cancelOrder,
   shopQueue,
+  shopOrders,
   getFile,
   updateStatus,
 };

@@ -28,7 +28,7 @@ async function changeStatus(orderId, owner, status, extra = {}) {
   // The old status is part of the search. If two people click together, only one matches.
   const before = await Order.findOneAndUpdate(
     { _id: orderId, status: { $in: allowedFrom[status] }, ...owner },
-    { $set: { status, ...extra } },
+    { $set: { status, ...extra }, $push: { history: { status, at: new Date() } } },
     { returnDocument: "before" }
   );
   if (!before) return null;
@@ -41,6 +41,9 @@ async function changeStatus(orderId, owner, status, extra = {}) {
     await deletePdf(before.fileId).catch((err) => console.error("PDF not deleted:", before.fileId, err.message));
   }
 
+  if (status === "Collected" && !before.paidAt) {
+    await Order.updateOne({ _id: orderId }, { $set: { paidAt: new Date() } }); // paid at the counter
+  }
   if ((status === "Rejected" || status === "Cancelled") && before.razorpayPaymentId) {
     await refundOrder(before, before.razorpayPaymentId);
   }
