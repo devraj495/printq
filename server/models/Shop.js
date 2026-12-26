@@ -11,6 +11,14 @@ const shopSchema = new mongoose.Schema(
     lastToken: { type: Number, default: 0 },
     bwPrice: { type: Number, required: true, min: 0 },
     colourPrice: { type: Number, required: true, min: 0 },
+    // sample prices that the shopkeeper can change; 0 means "not offered"
+    a3BwPrice: { type: Number, default: 4, min: 0 },
+    a3ColourPrice: { type: Number, default: 20, min: 0 },
+    spiralPrice: { type: Number, default: 40, min: 0 },     // for each copy
+    laminationPrice: { type: Number, default: 10, min: 0 }, // for each page
+    description: { type: String, trim: true, maxlength: 300 },
+    phone: { type: String, trim: true, maxlength: 20 },
+    hours: { type: String, trim: true, maxlength: 60 },     // like 9 AM to 7 PM
   },
   { timestamps: true }
 );

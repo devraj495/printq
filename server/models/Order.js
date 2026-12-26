@@ -11,6 +11,9 @@ const orderSchema = new mongoose.Schema(
     copies: { type: Number, required: true, min: 1, max: 50, validate: Number.isInteger },
     colour: { type: Boolean, default: false },
     sides: { type: String, enum: ["single", "double"], default: "single" },
+    paperSize: { type: String, enum: ["A4", "A3"], default: "A4" },
+    finishing: { type: String, enum: ["none", "spiral", "lamination"], default: "none" },
+    finishingPrice: { type: Number, default: 0, min: 0 }, // the part of the price for binding or lamination
     price: { type: Number, required: true, min: 0 },
     token: { type: String, required: true },
     status: {
@@ -24,6 +27,8 @@ const orderSchema = new mongoose.Schema(
       enum: ["unpaid", "paid", "refund pending", "refunded"],
       default: "unpaid",
     },
+    paidAt: { type: Date },
+    history: [{ _id: false, status: String, at: Date }], // when each status began
     razorpayOrderId: { type: String },   // set only for online payment
     razorpayPaymentId: { type: String },
   },

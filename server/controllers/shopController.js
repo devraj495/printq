@@ -1,8 +1,11 @@
+const mongoose = require("mongoose");
 const Shop = require("../models/Shop");
 const { sendShopChanged } = require("../services/live");
+const { getSales, getSalesCsv } = require("../services/sales");
 
 async function listShops(req, res) {
-  const shops = await Shop.find().sort({ code: 1 });
+  // anyone can call this, so internal fields are left out
+  const shops = await Shop.find().select("-lastToken -createdAt -updatedAt -__v").sort({ code: 1 });
   res.json(shops);
 }
 
@@ -13,26 +16,39 @@ async function myShop(req, res) {
   res.json(shop);
 }
 
-async function updateMyShop(req, res) {
-  const { isOpen, orderLimit, bwPrice, colourPrice } = req.body || {};
-  const changes = {};
+// the lowest value each number can have; 0 means "we do not offer this"
+const numbers = {
+  orderLimit: [1, 200],
+  bwPrice: [1, 1000],
+  colourPrice: [1, 1000],
+  a3BwPrice: [0, 1000],
+  a3ColourPrice: [0, 1000],
+  spiralPrice: [0, 1000],
+  laminationPrice: [0, 1000],
+};
+const texts = { description: 300, phone: 20, hours: 60 }; // longest length
 
-  if (isOpen !== undefined) {
-    if (typeof isOpen !== "boolean") return res.status(400).json({ message: "Open must be true or false" });
-    changes.isOpen = isOpen;
+async function updateMyShop(req, res) {
+  const body = req.body || {};
+  const changes = {}; // only fields we know are copied, so nobody can change "activeOrders"
+
+  if (body.isOpen !== undefined) {
+    if (typeof body.isOpen !== "boolean") return res.status(400).json({ message: "Open must be true or false" });
+    changes.isOpen = body.isOpen;
   }
-  if (orderLimit !== undefined) {
-    if (!Number.isInteger(orderLimit) || orderLimit < 1 || orderLimit > 200) {
-      return res.status(400).json({ message: "The limit must be a whole number from 1 to 200" });
+  for (const [field, [min, max]] of Object.entries(numbers)) {
+    if (body[field] === undefined) continue;
+    if (!Number.isInteger(body[field]) || body[field] < min || body[field] > max) {
+      return res.status(400).json({ message: `Use whole numbers from ${min} to ${max}` });
     }
-    changes.orderLimit = orderLimit;
+    changes[field] = body[field];
   }
-  for (const [field, value] of Object.entries({ bwPrice, colourPrice })) {
-    if (value === undefined) continue;
-    if (!Number.isInteger(value) || value < 1 || value > 1000) {
-      return res.status(400).json({ message: "Prices must be whole rupees from 1 to 1000" });
+  for (const [field, longest] of Object.entries(texts)) {
+    if (body[field] === undefined) continue;
+    if (typeof body[field] !== "string" || body[field].length > longest) {
+      return res.status(400).json({ message: `Use ${longest} characters or fewer` });
     }
-    changes[field] = value;
+    changes[field] = body[field].trim();
   }
 
   const shop = await Shop.findByIdAndUpdate(req.user.shopId, { $set: changes }, { returnDocument: "after" });
@@ -41,4 +57,17 @@ async function updateMyShop(req, res) {
   res.json(shop);
 }
 
-module.exports = { listShops, myShop, updateMyShop };
+// "aggregate" does not turn text into an ID by itself, so we do it here
+const myShopId = (req) => new mongoose.Types.ObjectId(req.user.shopId);
+
+async function mySales(req, res) {
+  res.json(await getSales(myShopId(req), req.query.range));
+}
+
+async function downloadSales(req, res) {
+  const csv = await getSalesCsv(myShopId(req), req.query.range);
+  res.set({ "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="printq-sales.csv"' });
+  res.send("\uFEFF" + csv); // the first mark tells Excel that the file is UTF-8
+}
+
+module.exports = { listShops, myShop, updateMyShop, mySales, downloadSales };
