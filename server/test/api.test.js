@@ -226,6 +226,40 @@ test("online payment: only a real signature sends the order to the shop", async 
   assert.equal((await pay(second.id, "pay_2", sign("pay_2"))).status, 409);
   assert.equal((await pay(second.id, "pay_2", sign("pay_2"))).status, 409); // sent again: still not "success"
   assert.deepEqual(fakes.refunds, ["pay_1", "pay_2"]);
+
+  // the payment window gets the price in paise, and never the secret key
+  const third = (await placeOrder(student, shop._id)).body;
+  const details = (await call("GET", `/orders/${third.id}/payment`, { cookie: student })).body;
+  assert.equal(details.amount, third.price * 100);
+  assert.ok(!JSON.stringify(details).includes("secret"));
+
+  // a refund that fails is remembered, so the money is not forgotten
+  await pay(third.id, "pay_3", sign("pay_3"));
+  fakes.refundFails = true;
+  t.after(() => (fakes.refundFails = false));
+  assert.equal((await setStatus(keeper, third.id, "Rejected", "No ink")).status, 200);
+  assert.equal((await Order.findById(third.id)).paymentStatus, "refund pending");
+});
+
+test("the shop can filter, search and page through its own orders", async () => {
+  const shop = await makeShop();
+  const other = await makeShop();
+  const keeper = await loginAs("shopkeeper", shop._id);
+  const student = await loginAs("student");
+  const { id } = (await placeOrder(student, shop._id)).body;
+  await placeOrder(student, other._id); // must not appear
+  const copy = await Order.findById(id).select("-_id").lean();
+  await Order.collection.insertMany(
+    Array.from({ length: 20 }, (_, i) => ({ ...copy, token: `${shop.code}-${i + 101}`, status: "Collected" }))
+  );
+  const list = async (query) => (await call("GET", `/orders/shop${query}`, { cookie: keeper })).body;
+
+  const first = await list("");
+  assert.deepEqual([first.total, first.pages, first.orders.length], [21, 2, 20]);
+  assert.equal((await list("?page=2")).orders.length, 1);
+  assert.equal((await list("?status=Pending")).total, 1);
+  assert.equal((await list("?search=-105")).orders[0].token, `${shop.code}-105`);
+  assert.equal((await list("?search=.*")).total, 21); // symbols are removed, not run as a pattern
 });
 
 test("binding, lamination and A3 are added to the price, and must be offered", async () => {
